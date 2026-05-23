@@ -1,0 +1,10 @@
+{
+  "loader": "neoforge:obj",
+  "model": "aeronautics_ik:models/block/electro_lift_coil.obj",
+  "flip_v": true,
+  "ambient_occlusion": true,
+  "emissive_ambient": false,
+  "textures": {
+    "particle": "aeronautics_ik:block/electro_lift_coil_"
+  }
+}

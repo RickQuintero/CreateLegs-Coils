@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "powered=false": { "model": "aeronautics_ik:block/gait_clock" },
+    "powered=true":  { "model": "aeronautics_ik:block/gait_clock_active" }
+  }
+}

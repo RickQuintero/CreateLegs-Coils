@@ -1,0 +1,78 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.140'
+}
+
+base {
+    archivesName = project.mod_id
+    version     = project.mod_version
+    group       = project.mod_group_id
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+neoForge {
+    version = project.neoforge_version
+
+    parchment {
+        minecraftVersion = project.parchment_mc
+        mappingsVersion  = project.parchment_version
+    }
+
+    runs {
+        configureEach {
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        "${project.mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+repositories {
+    // Sable physics API
+    exclusiveContent {
+        forRepository {
+            maven {
+                url  = 'https://maven.ryanhcode.dev/releases'
+                name = 'RyanHCode Maven'
+            }
+        }
+        filter {
+            includeGroup 'dev.ryanhcode.sable'
+            includeGroup 'dev.ryanhcode.sable-companion'
+        }
+    }
+
+    // Veil rendering library (transitive dep of sable-common)
+    maven {
+        name = 'BlameJared'
+        url  = 'https://maven.blamejared.com'
+    }
+
+    // ForgeconfigApiPort (transitive dep of sable-common)
+    maven {
+        name = 'Fuzss modresources'
+        url  = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/'
+    }
+
+}
+
+dependencies {
+    implementation "dev.ryanhcode.sable:sable-common-${project.minecraft_version}:${project.sable_version}"
+    // Simulated (Create Aeronautics) — compile-only for SwivelBearingBlockEntity type access.
+    // The actual mod is provided at runtime by the player's modpack.
+    // No compile dep on Simulated/Create — we access SwivelBearingBlockEntity via reflection.
+}

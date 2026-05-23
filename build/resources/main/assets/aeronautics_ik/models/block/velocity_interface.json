@@ -1,0 +1,60 @@
+{
+  "textures": {
+    "housing":  "aeronautics_ik:block/velocity_interface_side",
+    "top":      "aeronautics_ik:block/velocity_interface_top",
+    "screen":   "aeronautics_ik:block/velocity_interface_screen",
+    "particle": "aeronautics_ik:block/velocity_interface_side"
+  },
+  "elements": [
+    {
+      "comment": "Main housing body (screen on SOUTH face at Z=16)",
+      "from": [0, 1, 0], "to": [16, 15, 14],
+      "faces": {
+        "down":  { "uv": [0,  0, 16, 14], "texture": "#housing", "cullface": "down"  },
+        "up":    { "uv": [0,  0, 16, 14], "texture": "#top"                           },
+        "north": { "uv": [0,  1, 16, 15], "texture": "#housing", "cullface": "north" },
+        "east":  { "uv": [0,  1, 14, 15], "texture": "#housing", "cullface": "east"  },
+        "west":  { "uv": [0,  1, 14, 15], "texture": "#housing", "cullface": "west"  }
+      }
+    },
+    {
+      "comment": "Screen bezel protruding from south face",
+      "from": [2, 3, 14], "to": [14, 13, 16],
+      "faces": {
+        "south": { "uv": [2,  3, 14, 13], "texture": "#screen", "cullface": "south" },
+        "up":    { "uv": [2, 14, 14, 16], "texture": "#housing" },
+        "down":  { "uv": [2, 14, 14, 16], "texture": "#housing" },
+        "east":  { "uv": [0,  3,  2, 13], "texture": "#housing" },
+        "west":  { "uv": [0,  3,  2, 13], "texture": "#housing" }
+      }
+    },
+    {
+      "comment": "South face filler (bezel surround between housing and screen bezel)",
+      "from": [0, 1, 13], "to": [16, 15, 14],
+      "faces": {
+        "south": { "uv": [0, 1, 16, 15], "texture": "#housing" }
+      }
+    },
+    {
+      "comment": "Bottom stand",
+      "from": [3, 0, 4], "to": [13, 1, 12],
+      "faces": {
+        "down":  { "uv": [3, 4, 13, 12], "texture": "#housing", "cullface": "down" },
+        "north": { "uv": [3, 0, 13,  1], "texture": "#housing" },
+        "south": { "uv": [3, 0, 13,  1], "texture": "#housing" },
+        "east":  { "uv": [4, 0, 12,  1], "texture": "#housing" },
+        "west":  { "uv": [4, 0, 12,  1], "texture": "#housing" }
+      }
+    },
+    {
+      "comment": "Top cap with floppy-slot detail texture",
+      "from": [1, 15, 1], "to": [15, 16, 14],
+      "faces": {
+        "up":    { "uv": [1, 1, 15, 14], "texture": "#top", "cullface": "up" },
+        "north": { "uv": [1, 0, 15,  1], "texture": "#housing" },
+        "east":  { "uv": [1, 0, 14,  1], "texture": "#housing" },
+        "west":  { "uv": [1, 0, 14,  1], "texture": "#housing" }
+      }
+    }
+  ]
+}

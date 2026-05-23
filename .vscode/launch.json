@@ -1,0 +1,49 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "request": "launch",
+      "name": "Client",
+      "presentation": {
+        "group": "Mod Development - aeronautics_ik",
+        "order": 0
+      },
+      "projectName": "aeronautics_ik",
+      "mainClass": "net.neoforged.devlaunch.Main",
+      "args": [
+        "@D:\\Minecraft_Proyects\\Mods_CREATED\\Aeronautics_Procedural_Helpers\\build\\moddev\\clientRunProgramArgs.txt"
+      ],
+      "vmArgs": [
+        "@D:\\Minecraft_Proyects\\Mods_CREATED\\Aeronautics_Procedural_Helpers\\build\\moddev\\clientRunVmArgs.txt",
+        "-Dfml.modFolders\u003daeronautics_ik%%D:\\Minecraft_Proyects\\Mods_CREATED\\Aeronautics_Procedural_Helpers\\bin\\main"
+      ],
+      "cwd": "${workspaceFolder}\\run",
+      "env": {},
+      "console": "internalConsole",
+      "shortenCommandLine": "none"
+    },
+    {
+      "type": "java",
+      "request": "launch",
+      "name": "Server",
+      "presentation": {
+        "group": "Mod Development - aeronautics_ik",
+        "order": 1
+      },
+      "projectName": "aeronautics_ik",
+      "mainClass": "net.neoforged.devlaunch.Main",
+      "args": [
+        "@D:\\Minecraft_Proyects\\Mods_CREATED\\Aeronautics_Procedural_Helpers\\build\\moddev\\serverRunProgramArgs.txt"
+      ],
+      "vmArgs": [
+        "@D:\\Minecraft_Proyects\\Mods_CREATED\\Aeronautics_Procedural_Helpers\\build\\moddev\\serverRunVmArgs.txt",
+        "-Dfml.modFolders\u003daeronautics_ik%%D:\\Minecraft_Proyects\\Mods_CREATED\\Aeronautics_Procedural_Helpers\\bin\\main"
+      ],
+      "cwd": "${workspaceFolder}\\run",
+      "env": {},
+      "console": "internalConsole",
+      "shortenCommandLine": "none"
+    }
+  ]
+}

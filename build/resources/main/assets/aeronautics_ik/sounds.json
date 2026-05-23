@@ -1,0 +1,44 @@
+{
+  "block.electro_lift_coil.hum": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.electro_lift_coil.hum",
+    "sounds": [
+      { "name": "aeronautics_ik:block/electro_lift_coil/hum", "attenuation_distance": 15 }
+    ]
+  },
+
+  "block.electro_lift_coil.spark": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.electro_lift_coil.spark",
+    "sounds": [
+      { "name": "aeronautics_ik:block/electro_lift_coil/spark1", "attenuation_distance": 15 },
+      { "name": "aeronautics_ik:block/electro_lift_coil/spark2", "attenuation_distance": 15 },
+      { "name": "aeronautics_ik:block/electro_lift_coil/spark3", "attenuation_distance": 15 }
+    ]
+  },
+
+  "block.electro_lift_coil.discharge": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.electro_lift_coil.discharge",
+    "sounds": [
+      { "name": "aeronautics_ik:block/electro_lift_coil/discharge", "attenuation_distance": 15 }
+    ]
+  },
+
+  "block.superconductor.hum": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.superconductor.hum",
+    "sounds": [
+      { "name": "aeronautics_ik:block/superconductor/hum", "attenuation_distance": 15 }
+    ]
+  },
+
+  "block.superconductor.buzz": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.superconductor.buzz",
+    "sounds": [
+      { "name": "aeronautics_ik:block/superconductor/buzz1", "attenuation_distance": 15 },
+      { "name": "aeronautics_ik:block/superconductor/buzz2", "attenuation_distance": 15 }
+    ]
+  }
+}

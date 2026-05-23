@@ -1,0 +1,61 @@
+{
+  "textures": {
+    "board":    "aeronautics_ik:block/gait_clock_top",
+    "side":     "aeronautics_ik:block/gait_clock_side",
+    "particle": "aeronautics_ik:block/gait_clock_side"
+  },
+  "elements": [
+    {
+      "comment": "Thin PCB board body — wide and flat like a real timing board",
+      "from": [0, 3, 0], "to": [16, 11, 16],
+      "faces": {
+        "down":  { "uv": [0, 0, 16, 16], "texture": "#board" },
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#board" },
+        "north": { "uv": [0, 3, 16, 11], "texture": "#side",  "cullface": "north" },
+        "south": { "uv": [0, 3, 16, 11], "texture": "#side",  "cullface": "south" },
+        "east":  { "uv": [0, 3, 16, 11], "texture": "#side",  "cullface": "east"  },
+        "west":  { "uv": [0, 3, 16, 11], "texture": "#side",  "cullface": "west"  }
+      }
+    },
+    {
+      "comment": "Raised border frame around the board (thin protruding edge)",
+      "from": [0, 11, 0], "to": [16, 12, 16],
+      "faces": {
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#side" },
+        "north": { "uv": [0, 0, 16,  1], "texture": "#side", "cullface": "north" },
+        "south": { "uv": [0, 0, 16,  1], "texture": "#side", "cullface": "south" },
+        "east":  { "uv": [0, 0, 16,  1], "texture": "#side", "cullface": "east"  },
+        "west":  { "uv": [0, 0, 16,  1], "texture": "#side", "cullface": "west"  }
+      }
+    },
+    {
+      "comment": "Bottom frame",
+      "from": [0, 2, 0], "to": [16, 3, 16],
+      "faces": {
+        "down":  { "uv": [0, 0, 16, 16], "texture": "#side", "cullface": "down" },
+        "north": { "uv": [0, 0, 16,  1], "texture": "#side", "cullface": "north" },
+        "south": { "uv": [0, 0, 16,  1], "texture": "#side", "cullface": "south" },
+        "east":  { "uv": [0, 0, 16,  1], "texture": "#side", "cullface": "east"  },
+        "west":  { "uv": [0, 0, 16,  1], "texture": "#side", "cullface": "west"  }
+      }
+    },
+    {
+      "comment": "Port connector bumps on north side",
+      "from": [2, 4, 0], "to": [6, 9, 1],
+      "faces": {
+        "north": { "uv": [2, 4, 6, 9], "texture": "#side", "cullface": "north" },
+        "east":  { "uv": [0, 4, 1, 9], "texture": "#side" },
+        "west":  { "uv": [0, 4, 1, 9], "texture": "#side" }
+      }
+    },
+    {
+      "comment": "Port connector bumps on north side (second)",
+      "from": [10, 4, 0], "to": [14, 9, 1],
+      "faces": {
+        "north": { "uv": [10, 4, 14, 9], "texture": "#side", "cullface": "north" },
+        "east":  { "uv":  [0, 4,  1, 9], "texture": "#side" },
+        "west":  { "uv":  [0, 4,  1, 9], "texture": "#side" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "powered=false": { "model": "aeronautics_ik:block/brain_controller" },
+    "powered=true":  { "model": "aeronautics_ik:block/brain_controller_active" }
+  }
+}

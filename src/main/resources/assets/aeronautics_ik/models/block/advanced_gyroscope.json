@@ -1,0 +1,7 @@
+{
+  "parent": "aeronautics_ik:block/advanced_gyroscope_base",
+  "textures": {
+    "side":     "aeronautics_ik:block/advanced_gyroscope_side",
+    "particle": "aeronautics_ik:block/advanced_gyroscope_side"
+  }
+}
