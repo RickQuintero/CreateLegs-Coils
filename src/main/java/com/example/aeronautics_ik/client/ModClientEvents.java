@@ -4,6 +4,7 @@ import com.example.aeronautics_ik.AeronauticsIK;
 import com.example.aeronautics_ik.blockentity.AdvancedGyroscopeBlockEntity;
 import com.example.aeronautics_ik.blockentity.ElectroLiftCoilBlockEntity;
 import com.example.aeronautics_ik.blockentity.HeavyElectroLiftBlockEntity;
+import com.example.aeronautics_ik.blockentity.SuperconductorBlockEntity;
 import com.example.aeronautics_ik.blockentity.VelocityInterfaceBlockEntity;
 import com.example.aeronautics_ik.client.particle.ElectricArcParticle;
 import com.example.aeronautics_ik.registry.ModBlockEntities;
@@ -34,6 +35,10 @@ public final class ModClientEvents {
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/electro_lift_coil_glow"), "standalone"));
         event.register(new ModelResourceLocation(
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/heavy_electro_lift_glow"), "standalone"));
+        event.register(new ModelResourceLocation(
+                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/superconductor"), "standalone"));
+        event.register(new ModelResourceLocation(
+                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/superconductor_glow"), "standalone"));
     }
 
     @SubscribeEvent
@@ -53,5 +58,9 @@ public final class ModClientEvents {
         event.registerBlockEntityRenderer(
                 ModBlockEntities.VELOCITY_INTERFACE.get(),
                 VelocityInterfaceRenderer::new);
+
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.SUPERCONDUCTOR.get(),
+                SuperconductorRenderer::new);
     }
 }

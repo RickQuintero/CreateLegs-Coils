@@ -39,7 +39,7 @@ public class SuperconductorBlock extends BaseEntityBlock {
     }
 
     @Override protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
-    @Override public RenderShape getRenderShape(BlockState s) { return RenderShape.MODEL; }
+    @Override public RenderShape getRenderShape(BlockState s) { return RenderShape.ENTITYBLOCK_ANIMATED; }
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
