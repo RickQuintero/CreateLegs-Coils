@@ -103,9 +103,13 @@ public final class VelocityInterfaceRenderer
         }
 
         ps.pushPose();
-        ps.translate(0.5, 0.5, 0.5);    // block centre
-        ps.mulPose(q);                   // align to screen face
-        ps.translate(0, 0, 0.501);       // just past face surface (avoid z-fight with model)
+        // Screen element after −4 Z shift: x=[2,14], y=[5,15], z=[10,10.2].
+        // Screen face (south face of element) is at z=10.2/16 = 0.6375 block coords.
+        // Screen Y centre = (5+15)/2 = 10 model = 0.625 block.
+        // Translate to screen centre, then rotate to facing, then step 0.002 past face.
+        ps.translate(0.5, 0.625, 0.5);   // X=block centre, Y=screen centre, Z=block centre
+        ps.mulPose(q);                    // align to facing direction
+        ps.translate(0, 0, 0.1376);      // depth to screen face (0.6375−0.5 = 0.1375) + ε
         ps.scale(SCALE, -SCALE, SCALE);  // font-pixel → block units, flip Y for text
 
         Font font = mc.font;

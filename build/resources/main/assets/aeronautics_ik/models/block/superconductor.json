@@ -3,7 +3,7 @@
   "render_type": "minecraft:solid",
   "model": "aeronautics_ik:models/block/superconductor.obj",
   "flip_v": true,
-  "textures": {
+"textures": {
     "particle": "aeronautics_ik:block/superconductor"
   }
 }

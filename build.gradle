@@ -72,6 +72,9 @@ repositories {
 
 dependencies {
     implementation "dev.ryanhcode.sable:sable-common-${project.minecraft_version}:${project.sable_version}"
+    // Veil is already on the runtime classpath transitively through sable-common.
+    // compileOnly gives the compiler access to VeilRenderSystem, ShaderProgram, etc.
+    compileOnly "foundry.veil:veil-common-${project.minecraft_version}:4.0.0"
     // Simulated (Create Aeronautics) — compile-only for SwivelBearingBlockEntity type access.
     // The actual mod is provided at runtime by the player's modpack.
     // No compile dep on Simulated/Create — we access SwivelBearingBlockEntity via reflection.

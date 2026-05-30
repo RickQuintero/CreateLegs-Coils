@@ -12,10 +12,8 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 public class SuperconductorRenderer
@@ -37,12 +35,10 @@ public class SuperconductorRenderer
         Minecraft mc = Minecraft.getInstance();
         Direction facing = be.getBlockState().getValue(BlockStateProperties.FACING);
 
-        // Pass 1: base model at world lighting — use standalone (un-rotated) model so we
-        // control the pivot ourselves, same as Pass 2. Blockstates-baked rotations pivot
-        // around (0.5,0.5,0.5) in [0,1] space which is wrong for our [-0.5,0.5] OBJ.
+        // Pass 1: base model at world lighting
         BakedModel baseModel = mc.getModelManager().getModel(BASE_MODEL);
         ps.pushPose();
-        applyFacingRotation(ps, facing);
+        applyFacingRotation(ps, facing, 1.002f);
         mc.getBlockRenderer().getModelRenderer().renderModel(
                 ps.last(), buf.getBuffer(RenderType.solid()), be.getBlockState(), baseModel,
                 1f, 1f, 1f, packedLight, OverlayTexture.NO_OVERLAY);
@@ -51,57 +47,59 @@ public class SuperconductorRenderer
         // Pass 2: glow-only model at FULL_BRIGHT
         BakedModel glowModel = mc.getModelManager().getModel(GLOW_MODEL);
         ps.pushPose();
-        applyFacingRotation(ps, facing);
+        applyFacingRotation(ps, facing, 1.002f);
         mc.getBlockRenderer().getModelRenderer().renderModel(
                 ps.last(), buf.getBuffer(RenderType.solid()), be.getBlockState(), glowModel,
                 1f, 1f, 1f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         ps.popPose();
 
-        // Passes 3 & 4: wobbling phantom ghost layers
-        if (mc.level != null) {
-            renderGhostLayers(mc, ps, buf, be.getBlockState(), glowModel, partialTick, be.getBlockPos());
-        }
-    }
+        if (!ElectromagneticShaderManager.isReady() || mc.level == null) return;
 
-    private static void renderGhostLayers(Minecraft mc, PoseStack ps, MultiBufferSource buf,
-                                           BlockState state, BakedModel glowModel,
-                                           float partialTick, BlockPos blockPos) {
-        Direction facing = state.getValue(BlockStateProperties.FACING);
-        double nx = facing.getStepX();
-        double ny = facing.getStepY();
-        double nz = facing.getStepZ();
+        // intensity from arc packets — superconductor always sends speed=0 so we
+        // read it but don't gate the ghost oscillation on it.
+        float speed     = ElectricArcRenderer.getSpeed(be.getBlockPos());
+        float intensity = (float) Math.min(1.0, Math.sqrt(speed / 10.0));
 
-        float speed = ElectricArcRenderer.getSpeed(blockPos);
-        float sf = (float) Math.min(1.0, Math.sqrt(speed / 10.0));
-
-        float freq = 0.06f + sf * 0.16f;
-        double amp1 = 0.045 + sf * 0.095;
-        double amp2 = amp1 * 0.51;
-
-        float t = (mc.level.getGameTime() + partialTick) * freq;
-        double offset = Math.sin(t) * amp1 + Math.sin(t * 1.618 + 1.1) * amp2;
-
-        // Ghost 1: forward phase, blue/cyan tint
+        // Pass 3: base EM on glow mesh (always visible)
         ps.pushPose();
-        ps.translate(nx * offset, ny * offset, nz * offset);
-        applyFacingRotation(ps, facing);
-        mc.getBlockRenderer().getModelRenderer().renderModel(
-                ps.last(), buf.getBuffer(RenderType.solid()), state, glowModel,
-                0.40f, 0.70f, 1.00f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        applyFacingRotation(ps, facing, 1.002f);
+        ElectromagneticShaderManager.renderMesh(glowModel, be.getBlockState(), ps.last(), buf,
+                255, 255, 255, ElectromagneticShaderManager.alpha(Math.max(0.40f, intensity)));
         ps.popPose();
 
-        // Ghost 2: lagging, magenta/pink tint
-        double lag = -offset * 0.55;
+        // Passes 4 & 5: outward-expanding ghost rings — always animated, independent of speed.
+        // The superconductor never sends speed>0 in its packet, so we use raw game-time
+        // for the oscillation.  Two rings pulsing at slightly different rates create a
+        // breathing "energy field expanding from the surface" effect.
+        float t1 = ((float) mc.level.getGameTime() + partialTick) * 0.040f;
+        float t2 = t1 * 0.73f + 1.5f;
+
+        // Ring 1: faster, cyan — scale 1.08 → 1.14 (outer rim wave)
+        float scale1 = 1.08f + (float) Math.sin(t1) * 0.06f;
         ps.pushPose();
-        ps.translate(nx * lag, ny * lag, nz * lag);
-        applyFacingRotation(ps, facing);
-        mc.getBlockRenderer().getModelRenderer().renderModel(
-                ps.last(), buf.getBuffer(RenderType.solid()), state, glowModel,
-                0.85f, 0.38f, 0.65f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        applyFacingRotation(ps, facing, scale1);
+        ElectromagneticShaderManager.renderMesh(glowModel, be.getBlockState(), ps.last(), buf,
+                64, 210, 255, ElectromagneticShaderManager.alpha(0.38f));
+        ps.popPose();
+
+        // Ring 2: slower, magenta — scale 1.14 → 1.20 (trailing outer wave)
+        float scale2 = 1.14f + (float) Math.sin(t2) * 0.06f;
+        ps.pushPose();
+        applyFacingRotation(ps, facing, scale2);
+        ElectromagneticShaderManager.renderMesh(glowModel, be.getBlockState(), ps.last(), buf,
+                210, 70, 200, ElectromagneticShaderManager.alpha(0.28f));
         ps.popPose();
     }
 
-    private static void applyFacingRotation(PoseStack ps, Direction facing) {
+    /**
+     * Applies facing rotation + centring for the superconductor OBJ.
+     * Vertices: X[-0.5,0.5], Y[0,1], Z[-0.5,0.5] — centre at (0, 0.5, 0).
+     * translate(0.5,0.5,0.5) brings the centre to the block mid-point for
+     * rotation.  translate(0,-0.5,0) returns only Y; X/Z +0.5 shift stays so
+     * the model sits centred in [0,1]³.
+     * {@code scale} lets ghost passes expand the mesh outward (e.g. 1.10 = 10% bigger).
+     */
+    private static void applyFacingRotation(PoseStack ps, Direction facing, float scale) {
         int xRot = 0, yRot = 0;
         switch (facing) {
             case DOWN  -> xRot = 180;
@@ -111,16 +109,13 @@ public class SuperconductorRenderer
             case EAST  -> { xRot = -90; yRot = -90; }
             default    -> { }
         }
-        // Model is centered at [-0.5,0.5], so rotate around origin then place at block center
         ps.translate(0.5, 0.5, 0.5);
-        ps.scale(1.002f, 1.002f, 1.002f);
+        ps.scale(scale, scale, scale);
         if (yRot != 0) ps.mulPose(Axis.YP.rotationDegrees(yRot));
         if (xRot != 0) ps.mulPose(Axis.XP.rotationDegrees(xRot));
+        ps.translate(0, -0.5, 0);
     }
 
-    @Override
-    public boolean shouldRenderOffScreen(SuperconductorBlockEntity be) { return true; }
-
-    @Override
-    public int getViewDistance() { return 64; }
+    @Override public boolean shouldRenderOffScreen(SuperconductorBlockEntity be) { return true; }
+    @Override public int getViewDistance() { return 64; }
 }

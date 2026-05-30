@@ -4,7 +4,7 @@
   "model": "aeronautics_ik:models/block/superconductor_glow.obj",
   "flip_v": true,
   "emissive_ambient": true,
-  "textures": {
+"textures": {
     "particle": "aeronautics_ik:block/superconductor"
   }
 }

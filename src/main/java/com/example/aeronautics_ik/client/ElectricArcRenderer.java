@@ -69,6 +69,23 @@ public final class ElectricArcRenderer {
         return s != null ? s.speed() : 0f;
     }
 
+    /** Returns the current WORLD position (centre) of a block, whether static or on a ship. */
+    public static Vec3 getWorldPos(BlockPos key) {
+        ArcState s = STATES.get(key);
+        return s != null ? s.pos() : null;
+    }
+
+    /** Returns the current facing direction (world-space unit vector) for a block. */
+    public static Vec3 getWorldFacing(BlockPos key) {
+        ArcState s = STATES.get(key);
+        return s != null ? s.facing() : null;
+    }
+
+    /** All currently active electromagnetic block positions (static + contraption). */
+    public static java.util.Set<BlockPos> getActiveKeys() {
+        return java.util.Collections.unmodifiableSet(STATES.keySet());
+    }
+
     private static final Map<BlockPos, ArcState> STATES  = new HashMap<>();
     private static final long TTL_MS = 2_000;
 

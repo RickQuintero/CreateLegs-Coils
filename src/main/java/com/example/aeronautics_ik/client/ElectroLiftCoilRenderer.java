@@ -50,9 +50,46 @@ public class ElectroLiftCoilRenderer
                 1f, 1f, 1f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         ps.popPose();
 
-        // Passes 3 & 4: wobbling phantom ghost layers
+        // Passes 3 & 4: wobbling phantom ghost layers (existing Java-based oscillation)
         if (mc.level != null) {
             renderGhostLayers(mc, ps, buf, be.getBlockState(), glowModel, partialTick, be.getBlockPos());
+        }
+
+        // EM shader passes on the actual glow mesh
+        if (!ElectromagneticShaderManager.isReady() || mc.level == null) return;
+        Direction facing    = be.getBlockState().getValue(BlockStateProperties.FACING);
+        float     speed     = ElectricArcRenderer.getSpeed(be.getBlockPos());
+        float     intensity = (float) Math.min(1.0, Math.sqrt(speed / 10.0));
+
+        int baseA = ElectromagneticShaderManager.alpha(Math.max(0.40f, intensity));
+        ps.pushPose();
+        applyFacingRotation(ps, facing);
+        ElectromagneticShaderManager.renderMesh(glowModel, be.getBlockState(), ps.last(), buf,
+                255, 255, 255, baseA);
+        ps.popPose();
+
+        if (intensity > 0.01f) {
+            float sf   = intensity;
+            float freq = 0.06f + sf * 0.16f;
+            double amp = 0.07 + sf * 0.12;
+            float t    = ((float) mc.level.getGameTime() + partialTick) * freq;
+            double wave = Math.sin(t) * amp + Math.sin(t * 1.618f + 1.1f) * amp * 0.51;
+            int nx = facing.getStepX(), ny = facing.getStepY(), nz = facing.getStepZ();
+
+            ps.pushPose();
+            ps.translate(nx * wave, ny * wave, nz * wave);
+            applyFacingRotation(ps, facing);
+            ElectromagneticShaderManager.renderMesh(glowModel, be.getBlockState(), ps.last(), buf,
+                    64, 204, 255, ElectromagneticShaderManager.alpha(intensity * 0.50f));
+            ps.popPose();
+
+            double lag = -wave * 0.55;
+            ps.pushPose();
+            ps.translate(nx * lag, ny * lag, nz * lag);
+            applyFacingRotation(ps, facing);
+            ElectromagneticShaderManager.renderMesh(glowModel, be.getBlockState(), ps.last(), buf,
+                    217, 64, 191, ElectromagneticShaderManager.alpha(intensity * 0.38f));
+            ps.popPose();
         }
     }
 
