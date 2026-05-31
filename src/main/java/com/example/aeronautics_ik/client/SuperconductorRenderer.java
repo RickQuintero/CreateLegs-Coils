@@ -54,12 +54,15 @@ public class SuperconductorRenderer
                 1f, 1f, 1f, packedLight, OverlayTexture.NO_OVERLAY);
         ps.popPose();
 
-        // ── Pass 2: emission mesh, static, FULL_BRIGHT ────────────────────────
+        // ── Pass 2: emission mesh at FULL_BRIGHT (solid render type matches JSON) ──
+        // render_type: solid ensures quads are baked+returned for RenderType.solid().
+        // Scale 1.17 puts the glow faces just outside the solid mesh so they are
+        // always visible (solid X±0.500 → glow needs scale ≥ 1.11 for X, ≥ 1.16 for Z).
         BakedModel glowModel = mc.getModelManager().getModel(GLOW_MODEL);
         ps.pushPose();
-        applyFacingRotation(ps, facing, 1.002f);
+        applyFacingRotation(ps, facing, 1.0f);
         mc.getBlockRenderer().getModelRenderer().renderModel(
-                ps.last(), buf.getBuffer(RenderType.translucent()), be.getBlockState(), glowModel,
+                ps.last(), buf.getBuffer(RenderType.solid()), be.getBlockState(), glowModel,
                 1f, 1f, 1f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         ps.popPose();
 
@@ -73,12 +76,10 @@ public class SuperconductorRenderer
         float PI2_3 = (float)(Math.PI * 2.0 / 3.0);
         float t     = ((float) mc.level.getGameTime() + partialTick) * 0.040f;
 
-        // Shell 1: inner (phase 0)      — white,  scale 0.97→1.05
-        float s1 = 1.01f + (float)Math.sin(t)           * 0.04f;
-        // Shell 2: middle (phase 120°)  — cyan,   scale 1.04→1.12
-        float s2 = 1.08f + (float)Math.sin(t + PI2_3)   * 0.04f;
-        // Shell 3: outer (phase 240°)   — magenta, scale 1.11→1.19
-        float s3 = 1.15f + (float)Math.sin(t + PI2_3*2) * 0.04f;
+        // Shell 1 (base):  phase 0°   — white, scale 0.97→1.05
+        float s1 = 1.01f + (float)Math.sin(t)         * 0.04f;
+        // Shell 2 (ghost): phase 120° — cyan,  scale 1.04→1.12
+        float s2 = 1.08f + (float)Math.sin(t + PI2_3) * 0.04f;
 
         if (ElectromagneticShaderManager.isIrisActive()) {
             ps.pushPose();
@@ -94,19 +95,12 @@ public class SuperconductorRenderer
                     ps.last(), buf.getBuffer(RenderType.translucent()), be.getBlockState(), shaderModel,
                     0.30f, 0.65f, 1.00f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
             ps.popPose();
-
-            ps.pushPose();
-            applyFacingRotation(ps, facing, s3);
-            mc.getBlockRenderer().getModelRenderer().renderModel(
-                    ps.last(), buf.getBuffer(RenderType.translucent()), be.getBlockState(), shaderModel,
-                    0.70f, 0.15f, 0.70f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            ps.popPose();
             return;
         }
 
         if (!ElectromagneticShaderManager.isReady()) return;
 
-        // EM shader path — same 3-shell scale pattern
+        // EM shader path — 2-shell scale pattern (base + 1 ghost)
         ps.pushPose();
         applyFacingRotation(ps, facing, s1);
         ElectromagneticShaderManager.renderMesh(shaderModel, be.getBlockState(), ps.last(), buf,
@@ -117,12 +111,6 @@ public class SuperconductorRenderer
         applyFacingRotation(ps, facing, s2);
         ElectromagneticShaderManager.renderMesh(shaderModel, be.getBlockState(), ps.last(), buf,
                 64, 210, 255, ElectromagneticShaderManager.alpha(0.32f));
-        ps.popPose();
-
-        ps.pushPose();
-        applyFacingRotation(ps, facing, s3);
-        ElectromagneticShaderManager.renderMesh(shaderModel, be.getBlockState(), ps.last(), buf,
-                210, 70, 200, ElectromagneticShaderManager.alpha(0.22f));
         ps.popPose();
     }
 
