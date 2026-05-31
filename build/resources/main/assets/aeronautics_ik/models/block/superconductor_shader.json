@@ -1,0 +1,10 @@
+{
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:translucent",
+  "model": "aeronautics_ik:models/block/superconductor_shader.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "particle": "aeronautics_ik:block/superconductor_emisive"
+  }
+}

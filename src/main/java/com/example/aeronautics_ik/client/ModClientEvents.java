@@ -54,6 +54,12 @@ public final class ModClientEvents {
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/superconductor"), "standalone"));
         event.register(new ModelResourceLocation(
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/superconductor_glow"), "standalone"));
+        event.register(new ModelResourceLocation(
+                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/superconductor_shader"), "standalone"));
+        event.register(new ModelResourceLocation(
+                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/electro_lift_coil_shader"), "standalone"));
+        event.register(new ModelResourceLocation(
+                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/heavy_electro_lift_shader"), "standalone"));
     }
 
     @SubscribeEvent

@@ -32,6 +32,50 @@ public final class ElectromagneticShaderManager {
     private static ShaderInstance shader;
     private static RenderType    renderType;
 
+    // ── Iris/Oculus shader-pack detection ─────────────────────────────────────
+    // When Iris has a shader pack active it replaces *all* shader programs.
+    // Our custom RenderType renders through an Iris-owned G-buffer program it
+    // doesn't recognise, producing white/overblown geometry instead of invisible.
+    //
+    // Strategy (fail-safe):
+    //   1. Cache whether Iris/Oculus is even installed (permanent — mod list
+    //      never changes at runtime).
+    //   2. If installed, attempt `IrisApi.getInstance().isShaderPackInUse()` via
+    //      reflection every second.
+    //   3. If the reflection call throws for any reason (class renamed, different
+    //      build, API version mismatch) we fall back to TRUE — Iris is installed
+    //      so we assume a pack might be active.  This is the safe default.
+    private static Boolean irisInstalled   = null;   // null = not yet checked
+    private static boolean cachedIrisActive = false;
+    private static long    lastIrisCheck    = 0L;
+
+    private static boolean isIrisShadersActive() {
+        // Step 1: is Iris/Oculus in the mod list? (checked once, cached forever)
+        if (irisInstalled == null) {
+            irisInstalled =
+                net.neoforged.fml.ModList.get().isLoaded("iris") ||
+                net.neoforged.fml.ModList.get().isLoaded("oculus");
+        }
+        if (!irisInstalled) return false;   // not installed → our shader is fine
+
+        // Step 2: Iris IS installed — try to learn whether a pack is active.
+        long now = System.currentTimeMillis();
+        if (now - lastIrisCheck > 1_000) {
+            lastIrisCheck = now;
+            try {
+                Class<?> api      = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                Object   instance = api.getMethod("getInstance").invoke(null);
+                cachedIrisActive  = (boolean) instance.getClass()
+                        .getMethod("isShaderPackInUse").invoke(instance);
+            } catch (Exception ignored) {
+                // Reflection failed (class renamed, etc.) — assume pack IS active.
+                // Better to suppress the EM effect than render corrupt white blobs.
+                cachedIrisActive = true;
+            }
+        }
+        return cachedIrisActive;
+    }
+
     private ElectromagneticShaderManager() {}
 
     // ── Initialisation ────────────────────────────────────────────────────────
@@ -66,7 +110,10 @@ public final class ElectromagneticShaderManager {
 
     public static ShaderInstance getShader()  { return shader;     }
     public static RenderType    getRenderType() { return renderType; }
-    public static boolean       isReady()      { return shader != null && renderType != null; }
+    /** True when our custom shader can be used (compiled + no Iris shader pack active). */
+    public static boolean isReady()      { return shader != null && renderType != null && !isIrisShadersActive(); }
+    /** True when Iris is installed AND a shader pack is currently active. */
+    public static boolean isIrisActive() { return isIrisShadersActive(); }
 
     // ── Per-frame uniform update + buffer flush ───────────────────────────────
 

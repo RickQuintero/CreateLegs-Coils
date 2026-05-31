@@ -1,0 +1,10 @@
+{
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:translucent",
+  "model": "aeronautics_ik:models/block/heavy_electro_lift_shader.obj",
+  "flip_v": true,
+  "emissive_ambient": true,
+  "textures": {
+    "particle": "aeronautics_ik:block/heavy_electro_lift_emissive"
+  }
+}
