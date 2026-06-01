@@ -1,0 +1,6 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "particle": "aeronautics_ik:block/advanced_gyroscope"
+  }
+}

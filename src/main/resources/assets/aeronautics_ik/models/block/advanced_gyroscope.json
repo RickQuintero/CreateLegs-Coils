@@ -1,7 +1,9 @@
 {
-  "parent": "aeronautics_ik:block/advanced_gyroscope_base",
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:solid",
+  "model": "aeronautics_ik:models/block/advanced_gyroscope.obj",
+  "flip_v": true,
   "textures": {
-    "side":     "aeronautics_ik:block/advanced_gyroscope_side",
-    "particle": "aeronautics_ik:block/advanced_gyroscope_side"
+    "particle": "aeronautics_ik:block/advanced_gyroscope"
   }
 }

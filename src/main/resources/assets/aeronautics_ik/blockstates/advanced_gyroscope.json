@@ -1,16 +1,16 @@
 {
   "variants": {
-    "facing=up,powered=false":    { "model": "aeronautics_ik:block/advanced_gyroscope",    "x":   0, "y": 0 },
-    "facing=down,powered=false":  { "model": "aeronautics_ik:block/advanced_gyroscope",    "x": 180, "y": 0 },
-    "facing=north,powered=false": { "model": "aeronautics_ik:block/advanced_gyroscope",    "x":  90, "y":   0 },
-    "facing=south,powered=false": { "model": "aeronautics_ik:block/advanced_gyroscope",    "x":  90, "y": 180 },
-    "facing=west,powered=false":  { "model": "aeronautics_ik:block/advanced_gyroscope",    "x":  90, "y": 270 },
-    "facing=east,powered=false":  { "model": "aeronautics_ik:block/advanced_gyroscope",    "x":  90, "y":  90 },
-    "facing=up,powered=true":     { "model": "aeronautics_ik:block/advanced_gyroscope_on", "x":   0, "y": 0 },
-    "facing=down,powered=true":   { "model": "aeronautics_ik:block/advanced_gyroscope_on", "x": 180, "y": 0 },
-    "facing=north,powered=true":  { "model": "aeronautics_ik:block/advanced_gyroscope_on", "x":  90, "y":   0 },
-    "facing=south,powered=true":  { "model": "aeronautics_ik:block/advanced_gyroscope_on", "x":  90, "y": 180 },
-    "facing=west,powered=true":   { "model": "aeronautics_ik:block/advanced_gyroscope_on", "x":  90, "y": 270 },
-    "facing=east,powered=true":   { "model": "aeronautics_ik:block/advanced_gyroscope_on", "x":  90, "y":  90 }
+    "facing=up,powered=false":    { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=down,powered=false":  { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=north,powered=false": { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=south,powered=false": { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=west,powered=false":  { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=east,powered=false":  { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=up,powered=true":     { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=down,powered=true":   { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=north,powered=true":  { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=south,powered=true":  { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=west,powered=true":   { "model": "aeronautics_ik:block/advanced_gyroscope_block" },
+    "facing=east,powered=true":   { "model": "aeronautics_ik:block/advanced_gyroscope_block" }
   }
 }

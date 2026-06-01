@@ -47,6 +47,10 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
         event.register(new ModelResourceLocation(
+                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/advanced_gyroscope"), "standalone"));
+        event.register(new ModelResourceLocation(
+                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/advanced_gyroscope_glow"), "standalone"));
+        event.register(new ModelResourceLocation(
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/electro_lift_coil_glow"), "standalone"));
         event.register(new ModelResourceLocation(
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/heavy_electro_lift_glow"), "standalone"));
