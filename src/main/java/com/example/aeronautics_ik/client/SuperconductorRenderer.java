@@ -104,13 +104,13 @@ public class SuperconductorRenderer
         ps.pushPose();
         applyFacingRotation(ps, facing, s1);
         ElectromagneticShaderManager.renderMesh(shaderModel, be.getBlockState(), ps.last(), buf,
-                255, 255, 255, ElectromagneticShaderManager.alpha(0.40f));
+                255, 255, 255, ElectromagneticShaderManager.alpha(0.20f));
         ps.popPose();
 
         ps.pushPose();
         applyFacingRotation(ps, facing, s2);
         ElectromagneticShaderManager.renderMesh(shaderModel, be.getBlockState(), ps.last(), buf,
-                64, 210, 255, ElectromagneticShaderManager.alpha(0.32f));
+                64, 210, 255, ElectromagneticShaderManager.alpha(0.16f));
         ps.popPose();
     }
 
