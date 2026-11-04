@@ -1,9 +1,8 @@
 package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.client.BrainConfigScreen;
+import com.example.aeronautics_ik.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -47,12 +46,6 @@ public record OpenBrainConfigPacket(
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(OpenBrainConfigPacket pkt, IPayloadContext ctx) {
-        ctx.enqueueWork(() ->
-                Minecraft.getInstance().setScreen(
-                        new BrainConfigScreen(
-                                pkt.pos(), pkt.stepRange(), pkt.stepHeight(),
-                                pkt.footX(), pkt.footY(), pkt.footZ(),
-                                pkt.globalSpeed(), pkt.visualize(),
-                                pkt.motorFlip(), pkt.redstoneStep())));
+        ctx.enqueueWork(() -> ClientPacketHandlers.openBrainConfig(pkt));
     }
 }

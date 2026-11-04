@@ -1,9 +1,8 @@
 package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.client.ElectricArcRenderer;
+import com.example.aeronautics_ik.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -53,9 +52,6 @@ public record ElectricArcStatePacket(
     public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(ElectricArcStatePacket pkt, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> {
-            if (Minecraft.getInstance().level != null)
-                ElectricArcRenderer.receive(pkt);
-        });
+        ctx.enqueueWork(() -> ClientPacketHandlers.electricArcState(pkt));
     }
 }

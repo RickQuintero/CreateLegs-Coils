@@ -1,9 +1,8 @@
 package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.client.VelocityInterfaceRenderer;
+import com.example.aeronautics_ik.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -48,9 +47,6 @@ public record VelocityDataPacket(
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(VelocityDataPacket pkt, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> {
-            if (Minecraft.getInstance().level != null)
-                VelocityInterfaceRenderer.receive(pkt);
-        });
+        ctx.enqueueWork(() -> ClientPacketHandlers.velocityData(pkt));
     }
 }

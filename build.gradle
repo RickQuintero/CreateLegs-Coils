@@ -71,8 +71,14 @@ repositories {
 }
 
 dependencies {
-    implementation "dev.ryanhcode.sable:sable-common-${project.minecraft_version}:${project.sable_version}"
-    // Veil is already on the runtime classpath transitively through sable-common.
+    // The Sable mod jar itself (it also contains the common API), so runClient/runServer
+    // actually load Sable. Non-transitive: its POM pulls Create/Ponder/Flywheel/Registrate
+    // from repos we don't declare, and Sable only needs those on the client. Veil and
+    // sable-companion are bundled inside it as jar-in-jar and are extracted at runtime.
+    implementation("dev.ryanhcode.sable:sable-neoforge-${project.minecraft_version}:${project.sable_version}") {
+        transitive = false
+    }
+    compileOnly "dev.ryanhcode.sable-companion:sable-companion-common-${project.minecraft_version}:1.6.0"
     // compileOnly gives the compiler access to VeilRenderSystem, ShaderProgram, etc.
     compileOnly "foundry.veil:veil-common-${project.minecraft_version}:4.0.0"
     // Simulated (Create Aeronautics) — compile-only for SwivelBearingBlockEntity type access.

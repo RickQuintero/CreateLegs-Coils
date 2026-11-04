@@ -1,14 +1,12 @@
 package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.blockentity.BrainControllerBlockEntity;
+import com.example.aeronautics_ik.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.ArrayList;
@@ -61,21 +59,6 @@ public record LinkUpdatePacket(BlockPos brainPos, List<BlockPos> linkedAxes)
     // ── Client-side handler ───────────────────────────────────────────────────
 
     public static void handle(LinkUpdatePacket packet, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> {
-            Level level = Minecraft.getInstance().level;
-            if (level == null) return;
-
-            if (!(level.getBlockEntity(packet.brainPos())
-                    instanceof BrainControllerBlockEntity brainBE)) return;
-
-            // Rebuild the brain's flat link list from the packet.
-            brainBE.getLegChains().clear();
-            if (!packet.linkedAxes().isEmpty()) {
-                BrainControllerBlockEntity.LegChainConfig chain =
-                        new BrainControllerBlockEntity.LegChainConfig();
-                chain.bearingPositions.addAll(packet.linkedAxes());
-                brainBE.getLegChains().add(chain);
-            }
-        });
+        ctx.enqueueWork(() -> ClientPacketHandlers.linkUpdate(packet));
     }
 }

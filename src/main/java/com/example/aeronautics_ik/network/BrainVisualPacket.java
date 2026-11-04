@@ -1,9 +1,8 @@
 package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.client.ProbeVisualizationRenderer;
+import com.example.aeronautics_ik.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -68,9 +67,6 @@ public record BrainVisualPacket(
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(BrainVisualPacket pkt, IPayloadContext ctx) {
-        ctx.enqueueWork(() -> {
-            if (Minecraft.getInstance().level != null)
-                ProbeVisualizationRenderer.receive(pkt);
-        });
+        ctx.enqueueWork(() -> ClientPacketHandlers.brainVisual(pkt));
     }
 }

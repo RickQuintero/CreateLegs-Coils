@@ -2,7 +2,6 @@ package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;

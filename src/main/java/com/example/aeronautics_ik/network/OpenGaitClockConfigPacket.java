@@ -1,9 +1,8 @@
 package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.client.GaitClockConfigScreen;
+import com.example.aeronautics_ik.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -44,10 +43,6 @@ public record OpenGaitClockConfigPacket(
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(OpenGaitClockConfigPacket pkt, IPayloadContext ctx) {
-        ctx.enqueueWork(() ->
-                Minecraft.getInstance().setScreen(
-                        new GaitClockConfigScreen(
-                                pkt.pos(), pkt.phaseCount(),
-                                pkt.phaseTicks(), pkt.phaseEnabled())));
+        ctx.enqueueWork(() -> ClientPacketHandlers.openGaitClockConfig(pkt));
     }
 }

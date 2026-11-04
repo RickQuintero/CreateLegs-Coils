@@ -1,9 +1,8 @@
 package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.client.ElectroLiftCoilConfigScreen;
+import com.example.aeronautics_ik.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -31,8 +30,6 @@ public record OpenElectroCoilConfigPacket(
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(OpenElectroCoilConfigPacket pkt, IPayloadContext ctx) {
-        ctx.enqueueWork(() ->
-                Minecraft.getInstance().setScreen(
-                        new ElectroLiftCoilConfigScreen(pkt.pos(), pkt.basePush())));
+        ctx.enqueueWork(() -> ClientPacketHandlers.openElectroCoilConfig(pkt));
     }
 }

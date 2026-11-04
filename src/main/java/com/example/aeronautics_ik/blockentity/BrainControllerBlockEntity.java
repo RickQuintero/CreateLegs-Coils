@@ -7,7 +7,7 @@ import com.example.aeronautics_ik.network.BrainVisualPacket;
 import com.example.aeronautics_ik.network.LinkUpdatePacket;
 import com.example.aeronautics_ik.registry.ModBlockEntities;
 import dev.ryanhcode.sable.api.physics.constraint.ConstraintJointAxis;
-import dev.ryanhcode.sable.api.physics.constraint.rotary.RotaryConstraintHandle;
+import dev.ryanhcode.sable.api.physics.constraint.PhysicsConstraintHandle;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -572,8 +572,12 @@ public class BrainControllerBlockEntity extends BlockEntity {
 
                 F_TARGET_ANGLE.setDouble(be, smoothed);
 
+                // The bearing's field is a RotaryConstraintHandle, but that interface moved
+                // packages in Sable 2.0 (constraint.rotary -> constraint). Its parent
+                // PhysicsConstraintHandle declares setMotor/isValid and exists unchanged in
+                // both Sable 1.2.x and 2.x, so only reference the parent here.
                 Object rawHandle = F_HANDLE.get(be);
-                if (rawHandle instanceof RotaryConstraintHandle handle && handle.isValid()) {
+                if (rawHandle instanceof PhysicsConstraintHandle handle && handle.isValid()) {
                     double stiffness;
                     boolean hasMaxForce;
                     double  maxForce;
@@ -603,11 +607,22 @@ public class BrainControllerBlockEntity extends BlockEntity {
                     AeronauticsIK.LOGGER.info("  ->bearing[{}] assembly={}° raw={}° smooth={}°",
                             j, String.format("%.1f", assemblyDeg),
                             String.format("%.1f", rawDeg), String.format("%.1f", smoothed));
+            } catch (LinkageError e) {
+                // A Sable / Create Aeronautics update removed or moved an API used above.
+                // Don't take the server down: log once and leave the bearings alone.
+                if (!sableApiWarned) {
+                    sableApiWarned = true;
+                    AeronauticsIK.LOGGER.error("Swivel bearing drive disabled: the installed Sable / "
+                            + "Create Aeronautics version is not compatible with this version of "
+                            + "Legs & Coils ({}). Please report it with your Sable version.", e.toString());
+                }
             } catch (Exception e) {
                 AeronauticsIK.LOGGER.warn("driveBearings[{}] failed: {}", j, e.getMessage());
             }
         }
     }
+
+    private static volatile boolean sableApiWarned = false;
 
     // ── Sub-level-aware world-position resolver (unchanged) ───────────────────
 

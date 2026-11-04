@@ -25,6 +25,9 @@ license     = "MIT"
 [[dependencies.aeronautics_ik]]
     modId        = "sable"
     type         = "required"
-    versionRange = "[1.2.2,)"
+    # Verified against Sable 1.2.2 and 2.0.x (what Create Aeronautics 1.3+ ships).
+    # Capped below 3.0 so a future breaking Sable major is refused at load time
+    # with a clear message instead of crashing mid-game.
+    versionRange = "[1.2.2,3.0.0)"
     ordering     = "AFTER"
     side         = "BOTH"

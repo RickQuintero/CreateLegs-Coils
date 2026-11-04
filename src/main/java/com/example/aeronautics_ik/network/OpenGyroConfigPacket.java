@@ -1,9 +1,8 @@
 package com.example.aeronautics_ik.network;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.client.AdvancedGyroscopeScreen;
+import com.example.aeronautics_ik.client.ClientPacketHandlers;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -30,8 +29,6 @@ public record OpenGyroConfigPacket(BlockPos pos, int gyroMode, float baseStrengt
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handle(OpenGyroConfigPacket pkt, IPayloadContext ctx) {
-        ctx.enqueueWork(() ->
-                Minecraft.getInstance().setScreen(
-                        new AdvancedGyroscopeScreen(pkt.pos(), pkt.gyroMode(), pkt.baseStrength())));
+        ctx.enqueueWork(() -> ClientPacketHandlers.openGyroConfig(pkt));
     }
 }
