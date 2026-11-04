@@ -1,6 +1,0 @@
-{
-  "selector": "aeronautics_ik:superconductor",
-  "properties": {
-    "sable:floating_material": "aeronautics_ik:superconductor"
-  }
-}

@@ -1,9 +1,0 @@
-{
-  "loader": "neoforge:obj",
-  "render_type": "minecraft:solid",
-  "model": "aeronautics_ik:models/block/electro_lift_coil_on.obj",
-  "flip_v": true,
-  "textures": {
-    "particle": "aeronautics_ik:block/electro_lift_coil_on_"
-  }
-}

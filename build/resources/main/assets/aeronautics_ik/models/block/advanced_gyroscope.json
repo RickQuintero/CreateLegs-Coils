@@ -1,9 +1,0 @@
-{
-  "loader": "neoforge:obj",
-  "render_type": "minecraft:solid",
-  "model": "aeronautics_ik:models/block/advanced_gyroscope.obj",
-  "flip_v": true,
-  "textures": {
-    "particle": "aeronautics_ik:block/advanced_gyroscope"
-  }
-}

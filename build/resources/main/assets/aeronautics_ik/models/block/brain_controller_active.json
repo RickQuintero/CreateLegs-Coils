@@ -1,8 +1,0 @@
-{
-  "parent": "aeronautics_ik:block/brain_controller",
-  "textures": {
-    "side":     "aeronautics_ik:block/brain_controller_side_active",
-    "top":      "aeronautics_ik:block/brain_controller_top_active",
-    "particle": "aeronautics_ik:block/brain_controller_side_active"
-  }
-}

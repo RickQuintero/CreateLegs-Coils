@@ -1,8 +1,0 @@
-{
-  "parent": "aeronautics_ik:block/gait_clock",
-  "textures": {
-    "board":    "aeronautics_ik:block/gait_clock_top_active",
-    "side":     "aeronautics_ik:block/gait_clock_side_active",
-    "particle": "aeronautics_ik:block/gait_clock_side_active"
-  }
-}

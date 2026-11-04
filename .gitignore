@@ -1,0 +1,17 @@
+# Gradle / NeoForge build output and dev runs
+.gradle/
+build/
+out/
+run/
+runs/
+
+# Local reference copies and third-party jars (not ours to redistribute)
+libs/
+sable-api/
+
+# IDEs and local tool settings
+.idea/
+*.iml
+.vscode/
+.claude/
+*.log
