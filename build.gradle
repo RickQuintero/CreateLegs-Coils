@@ -85,3 +85,10 @@ dependencies {
     // The actual mod is provided at runtime by the player's modpack.
     // No compile dep on Simulated/Create — we access SwivelBearingBlockEntity via reflection.
 }
+
+// Puts the version in the jar so the game shows it (neoforge.mods.toml uses ${file.jarVersion}).
+jar {
+    manifest {
+        attributes(['Implementation-Title': project.name, 'Implementation-Version': project.version])
+    }
+}
