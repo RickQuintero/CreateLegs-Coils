@@ -87,6 +87,38 @@ public final class RenderBenchmark {
             planLegs();
             return;
         }
+        if (SUITE.equals("sit")) {
+            // Two real ships with a Locomotion Core powered from below (sit), then released, then powered again.
+            String cam = "0 -55 -18 0 6";
+            STEPS.add(new Step("sit: insect ship + humanoid ship, cores powered from below", 2, l -> {
+                insectShip(l, -9, -58, 0);
+                sittingRobot(l, 9, -56, 0);
+            }, cam, "noon"));
+            STEPS.add(new Step("sit: redstone removed (should stay down 5 s, then stand)", 2, l -> setSitSignal(l, false), cam, "noon"));
+            STEPS.add(new Step("sit: standing again", 2, l -> {}, cam, "noon"));
+            STEPS.add(new Step("sit: redstone back (sits again)", 2, l -> setSitSignal(l, true), cam, "noon"));
+            return;
+        }
+        if (SUITE.equals("shadows")) {
+            // Run with a shader pack (Iris): long morning shadows of a ship's legs, a leg in the world and a pillar.
+            Setup scene = l -> {
+                walker(l, 0, true, false);   // standing robot on a ship (gyros, no Locomotion Core)
+                BlockState brain = ModBlocks.BRAIN_CONTROLLER.get().defaultBlockState().setValue(BrainControllerBlock.FACING, Direction.NORTH);
+                leg(l, new BlockPos(7, -56, 0), brain, new LegConfig(5, 1, 6, 4, FootType.CUBE));   // a leg in the world
+                for (int y = -60; y <= -55; y++) put(l, new BlockPos(-7, y, 0), Blocks.IRON_BLOCK.defaultBlockState());
+            };
+            STEPS.add(new Step("shadows: ship robot | world leg | pillar, morning", 3, scene, "0 -54 -13 0 8", "1000"));
+            STEPS.add(new Step("shadows: same, afternoon", 3, l -> {}, "0 -54 -13 0 8", "10000"));
+            return;
+        }
+        if (SUITE.equals("smooth")) {
+            // A walking robot; every frame samples the drawn stepping feet (see onFrame) to measure stutter.
+            STEPS.add(new Step("smooth: humanoid ship + 2 gyroscopes, standing up", 2, l -> walker(l, 0, true, true), "14 -55 10 90 5", "noon"));
+            for (int i = 1; i <= 2; i++) {
+                STEPS.add(new Step("smooth: walking (" + i + ")", 2, l -> {}, "14 -55 10 90 5", "noon"));
+            }
+            return;
+        }
         BlockState sc = ModBlocks.SUPERCONDUCTOR.get().defaultBlockState();
         BlockState core = ModBlocks.GAIT_CLOCK.get().defaultBlockState();
         BlockState coil = ModBlocks.ELECTRO_LIFT_COIL.get().defaultBlockState();
@@ -151,13 +183,13 @@ public final class RenderBenchmark {
                     Blocks.COPPER_BLOCK.defaultBlockState(), Blocks.GOLD_BLOCK.defaultBlockState());
         }, "0 21 -6 0 5", "noon"));
         // 4. A humanoid robot walking: a real ship, two humanoid legs, a Locomotion Core driven by a redstone block.
-        STEPS.add(new Step("humanoid ship: assembled, standing up", 2, l -> walker(l, 0, false), "14 -55 10 90 5", "noon"));
+        STEPS.add(new Step("humanoid ship: assembled, standing up", 2, l -> walker(l, 0, false, true), "14 -55 10 90 5", "noon"));
         for (int i = 1; i <= 3; i++) {
             STEPS.add(new Step("humanoid ship: walking (" + i + ")", 2, l -> {}, "14 -55 10 90 5", "noon"));
         }
         // 5. The same robot the way players build walkers: one Advanced Gyroscope holding it upright (Gyroscope
         // mode), one holding its heading (Inertial Damper).
-        STEPS.add(new Step("humanoid ship + 2 gyroscopes: assembled, standing up", 2, l -> walker(l, 60, true), "74 -55 10 90 5", "noon"));
+        STEPS.add(new Step("humanoid ship + 2 gyroscopes: assembled, standing up", 2, l -> walker(l, 60, true, true), "74 -55 10 90 5", "noon"));
         for (int i = 1; i <= 3; i++) {
             STEPS.add(new Step("humanoid ship + 2 gyroscopes: walking (" + i + ")", 2, l -> {}, "74 -55 10 90 5", "noon"));
         }
@@ -172,15 +204,20 @@ public final class RenderBenchmark {
             double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up.dot(shipUp)))));
             var loco = e.getValue().locomotion();
             StringBuilder sb = new StringBuilder(String.format(Locale.ROOT,
-                    "walk t=%3d com=(%.2f %.2f %.2f) tilt=%.1f vel=(%.2f %.2f %.2f) angVel=(%.2f %.2f %.2f) mass=%.0f I=(%.0f %.0f %.0f) strain=%.2f pace=%.2f |",
+                    "walk tick=%d hullBottom=%.2f crouch=%.2f t=%3d com=(%.2f %.2f %.2f) tilt=%.1f vel=(%.2f %.2f %.2f) angVel=(%.2f %.2f %.2f) mass=%.0f I=(%.0f %.0f %.0f) strain=%.2f pace=%.2f |",
+                    e.getKey().getLevel().getGameTime(), e.getKey().boundingBox().minY(), loco.crouch(),
                     t, state.com.x, state.com.y, state.com.z, tilt, state.velocity.x, state.velocity.y, state.velocity.z,
                     state.angularVelocity.x, state.angularVelocity.y, state.angularVelocity.z, state.mass,
                     state.inertia.m00(), state.inertia.m11(), state.inertia.m22(), loco.strain(), loco.pace()));
             for (var leg : loco.legs()) {
                 org.joml.Vector3d hip = state.pose.toWorld(leg.spec.hipLocal());
                 org.joml.Vector3d foot = leg.foot(up);
-                sb.append(String.format(Locale.ROOT, " [%s %s need=%.2f hip=(%.1f %.1f %.1f) foot=%s]",
-                        leg.key, leg.stepping ? "step" : leg.planted != null ? "plant" : "none", leg.need, hip.x, hip.y, hip.z,
+                org.joml.Vector3d hv = state.velocityAt(hip);
+                sb.append(String.format(Locale.ROOT, " [%s %s need=%.2f hipVel=(%.2f %.2f %.2f) home=%s hold=%s hip=(%.1f %.1f %.1f) foot=%s]",
+                        leg.key, leg.stepping ? "step" : leg.planted != null ? "plant" : "none", leg.need, hv.x, hv.y, hv.z,
+                        leg.home == null ? "-" : String.format(Locale.ROOT, "(%.1f %.1f)", leg.home.x, leg.home.z),
+                        leg.foothold == null ? "-" : String.format(Locale.ROOT, "(%.1f %.1f)", leg.foothold.x, leg.foothold.z),
+                        hip.x, hip.y, hip.z,
                         foot == null ? "-" : String.format(Locale.ROOT, "(%.1f %.1f %.1f)", foot.x, foot.y, foot.z)));
             }
             log(sb.toString());
@@ -211,11 +248,62 @@ public final class RenderBenchmark {
             for (int dy = 1; dy <= 4; dy++) put(l, new BlockPos(x, y + dy, z).relative(side, s), Blocks.IRON_BLOCK.defaultBlockState());
     }
 
+    /** A 5 x 5 iron platform on four Brain Controllers (one per side, legs 5), a Locomotion Core on a redstone block. */
+    private static void insectShip(ServerLevel l, int x, int y, int z) {
+        BlockState iron = Blocks.IRON_BLOCK.defaultBlockState();
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++) put(l, new BlockPos(x + dx, y, z + dz), iron);
+        LegConfig cfg = new LegConfig(5, 1, 0, 0, FootType.CLAW);
+        BlockState brain = ModBlocks.BRAIN_CONTROLLER.get().defaultBlockState();
+        leg(l, new BlockPos(x + 2, y, z), brain.setValue(BrainControllerBlock.FACING, Direction.EAST), cfg);
+        leg(l, new BlockPos(x - 2, y, z), brain.setValue(BrainControllerBlock.FACING, Direction.WEST), cfg);
+        leg(l, new BlockPos(x, y, z + 2), brain.setValue(BrainControllerBlock.FACING, Direction.SOUTH), cfg);
+        leg(l, new BlockPos(x, y, z - 2), brain.setValue(BrainControllerBlock.FACING, Direction.NORTH), cfg);
+        put(l, new BlockPos(x, y, z), Blocks.REDSTONE_BLOCK.defaultBlockState());   // under the core: sit
+        put(l, new BlockPos(x, y + 1, z), ModBlocks.GAIT_CLOCK.get().defaultBlockState().setValue(GaitClockBlock.FACING, Direction.NORTH));
+        PLACED.clear();
+        command(l.getServer(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d", x - 2, y, z - 2, x + 2, y + 1, z + 2));
+    }
+
+    /** The humanoid robot with its two gyroscopes, and a Locomotion Core on its chest sitting on a redstone block. */
+    private static void sittingRobot(ServerLevel l, int x, int y, int z) {
+        robot(l, x, y, z, Direction.SOUTH, LegConfig.DEFAULT.withLength(6), null, null);
+        put(l, new BlockPos(x, y + 5, z), Blocks.IRON_BLOCK.defaultBlockState());
+        put(l, new BlockPos(x, y + 6, z), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        for (int s = -1; s <= 1; s += 2) {
+            BlockPos g = new BlockPos(x + s, y + 6, z);
+            put(l, g, ModBlocks.ADVANCED_GYROSCOPE.get().defaultBlockState()
+                    .setValue(com.example.aeronautics_ik.block.AdvancedGyroscopeBlock.POWERED, true));
+            if (l.getBlockEntity(g) instanceof com.example.aeronautics_ik.blockentity.AdvancedGyroscopeBlockEntity be) be.setConfig(s < 0 ? 0 : 1, 1.0f);
+        }
+        put(l, new BlockPos(x, y + 2, z - 1), Blocks.REDSTONE_BLOCK.defaultBlockState());   // under the core: sit
+        put(l, new BlockPos(x, y + 3, z - 1), ModBlocks.GAIT_CLOCK.get().defaultBlockState().setValue(GaitClockBlock.FACING, Direction.NORTH));
+        PLACED.clear();
+        command(l.getServer(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d", x - 1, y, z - 1, x + 1, y + 6, z));
+    }
+
+    /** On every walking ship: the block under its Locomotion Core becomes redstone (sit) or iron (released). */
+    private static void setSitSignal(ServerLevel l, boolean on) {
+        for (var e : com.example.aeronautics_ik.locomotion.sable.ShipWalker.all().entrySet()) {
+            for (var leg : e.getValue().locomotion().legs()) {
+                BlockPos a = (BlockPos) leg.key;
+                for (BlockPos p : BlockPos.betweenClosed(a.offset(-6, -6, -6), a.offset(6, 6, 6))) {
+                    if (l.getBlockState(p).is(ModBlocks.GAIT_CLOCK.get())) {
+                        l.setBlock(p.below(), (on ? Blocks.REDSTONE_BLOCK : Blocks.IRON_BLOCK).defaultBlockState(), Block.UPDATE_ALL);
+                    }
+                }
+                break;
+            }
+        }
+        log("sit signal " + (on ? "ON" : "OFF") + " at tick " + l.getGameTime());
+    }
+
     /** A walking humanoid ship on the ground: hips 4.5 above it (standing height of 6-block legs), walking south. */
-    private static void walker(ServerLevel l, int x, boolean gyros) {
+    private static void walker(ServerLevel l, int x, boolean gyros, boolean walk) {
         int y = -56;   // superflat ground top is y = -61, standing on -60; hip centre -55.5 is 4.5 above
         robot(l, x, y, 0, Direction.SOUTH, LegConfig.DEFAULT.withLength(6), null, null);
-        put(l, new BlockPos(x, y + 5, 0), ModBlocks.GAIT_CLOCK.get().defaultBlockState().setValue(GaitClockBlock.FACING, Direction.NORTH));
+        if (walk) put(l, new BlockPos(x, y + 5, 0), ModBlocks.GAIT_CLOCK.get().defaultBlockState().setValue(GaitClockBlock.FACING, Direction.NORTH));
+        else put(l, new BlockPos(x, y + 5, 0), Blocks.IRON_BLOCK.defaultBlockState());
         put(l, new BlockPos(x, y + 6, 0), Blocks.REDSTONE_BLOCK.defaultBlockState());
         if (gyros) {
             // Either side of the redstone block, so both are powered: left upright (Gyroscope), right heading (Damper).
@@ -299,7 +387,9 @@ public final class RenderBenchmark {
         }
         if (step >= STEPS.size()) return;
         timer++;
-        if (SUITE.equals("legs") && STEPS.get(step).name.contains("ship") && timer % 5 == 0) {
+        if (timer > 2 && mc.player != null) pinCamera(mc, STEPS.get(step).camera);   // the real mouse can't turn it
+        if ((SUITE.equals("legs") || SUITE.equals("shadows") || SUITE.equals("sit"))
+                && (STEPS.get(step).name.contains("ship") || !SUITE.equals("legs")) && (timer % (SUITE.equals("sit") ? 10 : 20) == 0 || (SUITE.equals("shadows") && step == 0 && timer < 60 && timer % 2 == 0))) {
             int t = timer;
             server.execute(() -> logWalkers(t));
         }
@@ -318,17 +408,37 @@ public final class RenderBenchmark {
             FRAMES.clear();
             lastFrame = 0;
             measuring = true;
+            LAST_FOOT.clear();   // compare frames within this window only
+            LAST_STEP.clear();
             centresBefore = SuperconductorField.shipCentres();
         } else if (timer == SETTLE_TICKS + MEASURE_TICKS) {
             measuring = false;
             record(STEPS.get(step));
-            // Proof of what was on screen: screenshots/aik_bench_NN.png
-            net.minecraft.client.Screenshot.grab(mc.gameDirectory, String.format(Locale.ROOT, "aik_%s_%02d.png", SUITE.equals("legs") ? "legs" : "bench", step + 1),
-                    mc.getMainRenderTarget(), msg -> {});
+            // Proof of what was on screen: screenshots/aik_<suite>_NN.png, taken once the next frame is complete (with a
+            // shader pack the main target only holds the final image after the frame's last pass).
+            pendingShot = String.format(Locale.ROOT, "aik_%s_%02d.png", SUITE.equals("true") ? "bench" : SUITE, step + 1);
             step++;
             timer = -1;
             if (step >= STEPS.size()) finish(mc);
         }
+    }
+
+    /** Holds the camera at a step's {@code /tp} spot ("x y z yaw pitch", block coordinates centred like /tp). */
+    private static void pinCamera(Minecraft mc, String camera) {
+        String[] c = camera.trim().split(" +");
+        double x = Integer.parseInt(c[0]) + 0.5, y = Double.parseDouble(c[1]), z = Integer.parseInt(c[2]) + 0.5;
+        mc.player.moveTo(x, y, z, Float.parseFloat(c[3]), Float.parseFloat(c[4]));
+        mc.player.setDeltaMovement(0, 0, 0);
+    }
+
+    private static String pendingShot;
+
+    @SubscribeEvent
+    public static void onFrameEnd(RenderFrameEvent.Post event) {
+        if (!ENABLED || pendingShot == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.client.Screenshot.grab(mc.gameDirectory, pendingShot, mc.getMainRenderTarget(), msg -> {});
+        pendingShot = null;
     }
 
     @SubscribeEvent
@@ -336,7 +446,36 @@ public final class RenderBenchmark {
         if (!ENABLED || !measuring) return;
         long now = System.nanoTime();
         if (lastFrame != 0) FRAMES.add(now - lastFrame);
+        if (SUITE.equals("smooth")) sampleFeet(event.getPartialTick().getGameTimeDeltaPartialTick(false));
         lastFrame = now;
+    }
+
+    // ── Foot smoothness (the "smooth" suite) ────────────────────────────────────
+    private static final java.util.Map<BlockPos, Vec3> LAST_FOOT = new java.util.HashMap<>();
+    private static final java.util.Map<BlockPos, Vec3> LAST_STEP = new java.util.HashMap<>();
+    private static int footFrames, footReversals;
+    private static double footMaxJump, footPath;
+
+    /** Per frame: how each stepping foot moved since the last frame. A foot going back along its own path is a stutter. */
+    private static void sampleFeet(float pt) {
+        for (var e : com.example.aeronautics_ik.client.ClientLegs.snapshot().entrySet()) {
+            var v = e.getValue();
+            org.joml.Vector3d f = v.foot(pt);
+            if (f == null) continue;
+            Vec3 foot = new Vec3(f.x, f.y, f.z);
+            Vec3 last = LAST_FOOT.put(e.getKey(), foot);
+            if (last == null || !v.stepping()) {
+                LAST_STEP.remove(e.getKey());
+                continue;
+            }
+            Vec3 d = foot.subtract(last);
+            double len = d.length();
+            footFrames++;
+            footPath += len;
+            footMaxJump = Math.max(footMaxJump, len);
+            Vec3 prev = LAST_STEP.put(e.getKey(), d);
+            if (prev != null && len > 1e-4 && prev.length() > 1e-4 && d.dot(prev) < 0) footReversals++;
+        }
     }
 
     private static void record(Step s) {
@@ -352,6 +491,13 @@ public final class RenderBenchmark {
         String line = String.format(Locale.ROOT,
                 "%-72s blocks %5d | %6.1f fps | avg %6.2f ms | p95 %6.2f ms | worst %7.2f ms | ships %d, tracked %d, arcs %d, drift %.1f",
                 s.name, s.blocks, fps, avg, p95, worst, SuperconductorField.ships(), SuperconductorField.tracked(), SuperconductorField.arcs(), drift);
+        if (SUITE.equals("smooth")) {
+            line += String.format(Locale.ROOT, " | stepping-foot frames %d, reversals %d (%.1f%%), max jump %.3f, mean %.4f",
+                    footFrames, footReversals, footFrames == 0 ? 0 : 100.0 * footReversals / footFrames, footMaxJump,
+                    footFrames == 0 ? 0 : footPath / footFrames);
+            footFrames = footReversals = 0;
+            footMaxJump = footPath = 0;
+        }
         RESULTS.add(line);
         log(line);
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -366,7 +512,7 @@ public final class RenderBenchmark {
                 m.getWindow().getWidth(), m.getWindow().getHeight(), m.options.renderDistance().get(),
                 net.neoforged.fml.ModList.get().isLoaded("sodium") ? "Sodium" : "vanilla");
         try {
-            Files.writeString(Path.of(SUITE.equals("legs") ? "aik_bench_legs.txt" : "aik_bench.txt"), header + String.join(System.lineSeparator(), RESULTS) + System.lineSeparator());
+            Files.writeString(Path.of("aik_bench_" + (SUITE.equals("true") ? "perf" : SUITE) + ".txt"), header + String.join(System.lineSeparator(), RESULTS) + System.lineSeparator());
         } catch (IOException e) {
             log("could not write aik_bench.txt: " + e);
         }

@@ -82,8 +82,7 @@ public class HumanoidBrainControllerBlockEntity extends BlockEntity implements B
     public LegSpec spec() {
         Direction facing = getBlockState().getValue(HumanoidBrainControllerBlock.FACING);
         Vector3d hip = new Vector3d(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
-        return new LegSpec(hip, new Vector3d(facing.getStepX(), 0, facing.getStepZ()), legLength(),
-                LocomotionTuning.HUMANOID_HOME_RADIUS, LocomotionTuning.HUMANOID_STAND_HEIGHT);
+        return LegSpec.humanoid(hip, new Vector3d(facing.getStepX(), 0, facing.getStepZ()), legLength());
     }
 
     @Override

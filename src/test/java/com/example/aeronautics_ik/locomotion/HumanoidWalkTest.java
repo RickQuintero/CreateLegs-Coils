@@ -21,10 +21,8 @@ class HumanoidWalkTest {
     private static Map<Object, LegSpec> biped(double hipY, double hipSpacing) {
         Map<Object, LegSpec> legs = new LinkedHashMap<>();
         Vector3d forward = new Vector3d(1, 0, 0);
-        legs.put("left", new LegSpec(new Vector3d(0, hipY, hipSpacing / 2), forward, LEG,
-                LocomotionTuning.HUMANOID_HOME_RADIUS, LocomotionTuning.HUMANOID_STAND_HEIGHT));
-        legs.put("right", new LegSpec(new Vector3d(0, hipY, -hipSpacing / 2), forward, LEG,
-                LocomotionTuning.HUMANOID_HOME_RADIUS, LocomotionTuning.HUMANOID_STAND_HEIGHT));
+        legs.put("left", LegSpec.humanoid(new Vector3d(0, hipY, hipSpacing / 2), forward, LEG));
+        legs.put("right", LegSpec.humanoid(new Vector3d(0, hipY, -hipSpacing / 2), forward, LEG));
         return legs;
     }
 
@@ -80,6 +78,62 @@ class HumanoidWalkTest {
         assertTrue(r.maxRise() < 1, "not launched: " + r);
         assertTrue(r.endTilt() < 10, "stays upright: " + r);
         assertTrue(r.walked() > 4, "walks: " + r);
+    }
+
+    /**
+     * Sable reports a velocity spike on the tick a ship is assembled. A leg touching the ground for the first time then
+     * must still grab it under its hip, not where that spike says the hip is heading (which planted a foot under the
+     * other hip, crossing the legs, and left it there).
+     */
+    @Test
+    void feetLandUnderTheirHipsDespiteAnAssemblySpike() {
+        SimShip body = new SimShip(80, 2, 4, 3);
+        Map<Object, LegSpec> legs = biped(-2, 2);
+        body.pos.set(0, LEG * LocomotionTuning.HUMANOID_STAND_HEIGHT + 2, 0);
+        body.ground = (x, z) -> 0;
+        Terrain terrain = SimShip.heightmap(body.ground);
+        Locomotion loco = new Locomotion();
+        loco.setLegs(legs);
+        body.vel.set(0, 0, 30);   // the spike: one tick of nonsense speed sideways (toward the right hip)
+        loco.tick(body.state(), terrain, 0.05);
+        body.vel.zero();
+        for (int t = 0; t < 80; t++) {   // 4 s standing
+            loco.tick(body.state(), terrain, 0.05);
+            for (int s = 0; s < 2; s++) body.step(loco.forces(body.state(), 0.025), 0.025);
+        }
+        for (Leg leg : loco.legs()) {
+            Vector3d hip = FootPlanner.hip(leg.spec, body.state());
+            Vector3d foot = leg.foot(body.state().up());
+            double off = new Vector3d(foot).sub(hip).mul(1, 0, 1).length();
+            System.out.println("humanoid foot " + leg.key + " " + String.format("%.2f", off) + " blocks from under its hip");
+            assertTrue(off < 0.5, leg.key + " foot under its hip, not crossed: " + off + " off");
+        }
+    }
+
+    /** A humanoid foot knocked out from under its hip steps back instead of staying there. */
+    @Test
+    void displacedFootStepsBackUnderItsHip() {
+        SimShip body = new SimShip(80, 2, 4, 3);
+        Map<Object, LegSpec> legs = biped(-2, 2);
+        body.pos.set(0, LEG * LocomotionTuning.HUMANOID_STAND_HEIGHT + 2, 0);
+        body.ground = (x, z) -> 0;
+        Terrain terrain = SimShip.heightmap(body.ground);
+        Locomotion loco = new Locomotion();
+        loco.setLegs(legs);
+        for (int t = 0; t < 40; t++) {
+            loco.tick(body.state(), terrain, 0.05);
+            for (int s = 0; s < 2; s++) body.step(loco.forces(body.state(), 0.025), 0.025);
+        }
+        Leg left = loco.legs().stream().filter(l -> l.key.equals("left")).findFirst().orElseThrow();
+        left.planted.add(0, 0, -1.4);   // shoved 1.4 blocks toward the other foot (half a leg's old tolerance)
+        for (int t = 0; t < 80; t++) {
+            loco.tick(body.state(), terrain, 0.05);
+            for (int s = 0; s < 2; s++) body.step(loco.forces(body.state(), 0.025), 0.025);
+        }
+        Vector3d hip = FootPlanner.hip(left.spec, body.state());
+        double off = new Vector3d(left.foot(body.state().up())).sub(hip).mul(1, 0, 1).length();
+        System.out.println("humanoid displaced foot ends " + String.format("%.2f", off) + " blocks from under its hip");
+        assertTrue(off < 0.5, "stepped back under its hip: " + off + " off");
     }
 
     @Test

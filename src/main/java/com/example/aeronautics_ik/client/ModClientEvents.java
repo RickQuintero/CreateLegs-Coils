@@ -91,5 +91,9 @@ public final class ModClientEvents {
         event.registerBlockEntityRenderer(
                 ModBlockEntities.HUMANOID_BRAIN_CONTROLLER.get(),
                 HumanoidBrainControllerRenderer::new);
+        // Legs on ships, drawn as client-only entities so shader packs give them shadows (LegProxies)
+        event.registerEntityRenderer(
+                com.example.aeronautics_ik.registry.ModEntityTypes.LEG_PROXY.get(),
+                LegProxyRenderer::new);
     }
 }

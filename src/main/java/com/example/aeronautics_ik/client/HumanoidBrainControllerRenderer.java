@@ -38,6 +38,17 @@ public class HumanoidBrainControllerRenderer implements BlockEntityRenderer<Huma
         BlockPos pos = be.getBlockPos();
         if (RenderGuards.stale(be)) return;   // a stale reference: this block is gone
         Pose3dc pose = LegMesh.renderPose(level, pos, partialTick);
+        // On a ship the leg is drawn by its proxy entity (so shader packs give it a shadow), once that exists.
+        if (pose == null || !LegProxies.drawsLeg(pos)) drawLeg(be, ps, buffers, partialTick, pose);
+        LegDebugOverlay.drawIfProbing(ps, buffers, pos, pose, new Vector3d(pos.getX(), pos.getY(), pos.getZ()), partialTick);
+    }
+
+    /** Draws the leg into {@code ps}, this block's own frame; see {@link BrainControllerRenderer#drawLeg}. */
+    public static void drawLeg(HumanoidBrainControllerBlockEntity be, PoseStack ps, MultiBufferSource buffers, float partialTick,
+                               @org.jetbrains.annotations.Nullable Pose3dc pose) {
+        Level level = be.getLevel();
+        if (level == null) return;
+        BlockPos pos = be.getBlockPos();
         Vector3d origin = new Vector3d(pos.getX(), pos.getY(), pos.getZ());
 
         Vector3d up = pose == null ? new Vector3d(0, 1, 0) : pose.orientation().transformInverse(new Vector3d(0, 1, 0));
@@ -62,7 +73,6 @@ public class HumanoidBrainControllerRenderer implements BlockEntityRenderer<Huma
                 LegMaterial.of(level, pos.relative(facing), LegMaterial.DEFAULT_SEGMENTS),
                 LegMaterial.of(level, pos.relative(facing.getOpposite()), LegMaterial.DEFAULT_JOINTS),
                 up, forward, forward, true);
-        LegDebugOverlay.drawIfProbing(ps, buffers, pos, pose, origin, partialTick);
     }
 
     @Override

@@ -22,6 +22,7 @@ public class AeronauticsIK {
         ModBlocks.BLOCKS.register(modBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modBus);
         ModItems.ITEMS.register(modBus);
+        com.example.aeronautics_ik.registry.ModEntityTypes.ENTITY_TYPES.register(modBus);
         ModParticles.PARTICLE_TYPES.register(modBus);
         ModSounds.SOUNDS.register(modBus);
         ModCreativeTabs.CREATIVE_TABS.register(modBus);

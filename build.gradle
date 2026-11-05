@@ -46,6 +46,27 @@ neoForge {
             systemProperty 'aeronautics_ik.bench', 'legs'
             logLevel = org.slf4j.event.Level.INFO
         }
+        // Leg smoothness (same harness): ./gradlew runSmooth, per-frame stepping-foot stutter in run-bench/aik_bench_smooth.txt
+        smooth {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'smooth'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        // Leg shadows (same harness, needs Iris + a shader pack in run-bench): ./gradlew runShadows
+        shadows {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'shadows'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        // Sitting mode (same harness): ./gradlew runSit, hull heights and timings in run-bench/logs/latest.log
+        sit {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'sit'
+            logLevel = org.slf4j.event.Level.INFO
+        }
     }
 
     mods {

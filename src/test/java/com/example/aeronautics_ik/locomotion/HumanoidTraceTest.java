@@ -30,8 +30,7 @@ class HumanoidTraceTest {
         Map<Object, LegSpec> legs = new LinkedHashMap<>();
         Vector3d forward = new Vector3d(0, 0, 1);
         for (int s = -1; s <= 1; s += 2) {
-            legs.put(s < 0 ? "L" : "R", new LegSpec(new Vector3d(s, hipY, 0), forward, leg,
-                    LocomotionTuning.HUMANOID_HOME_RADIUS, LocomotionTuning.HUMANOID_STAND_HEIGHT));
+            legs.put(s < 0 ? "L" : "R", LegSpec.humanoid(new Vector3d(s, hipY, 0), forward, leg));
         }
         double stand = leg * LocomotionTuning.HUMANOID_STAND_HEIGHT - hipY;
         ship.pos.set(0, stand, 0);

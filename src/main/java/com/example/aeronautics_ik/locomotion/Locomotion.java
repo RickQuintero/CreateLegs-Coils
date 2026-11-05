@@ -4,6 +4,7 @@ import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,9 +15,13 @@ import java.util.Map;
  *
  * <pre>
  *   setLegs ─ which Brain Controllers exist (added / removed / changed)
- *   tick    ─ footholds → gait (who may lift) → steps → weight shift → pace   (game thread, 20 Hz)
+ *   tick    ─ posture → footholds → gait (who may lift) → steps → weight shift → pace   (game thread, 20 Hz)
  *   forces  ─ support + grip + upright from the planted feet           (physics thread, every step)
  * </pre>
+ *
+ * Posture (sitting) sits on top of all of that: while sitting, every leg's standing height eases down toward the
+ * height that brings the hull near the ground ({@link #setSitting}), and the ship doesn't walk. The planner, gait,
+ * support and the leg solvers just see a lower target height and do what they always do.
  */
 public final class Locomotion {
 
@@ -30,20 +35,91 @@ public final class Locomotion {
     private volatile Vector3d balancePoint;                     // where the body is shifting its weight to (null = none)
     private List<Leg> committed = List.of();                    // next group to step, waiting for the weight shift
     private Vector3d swayOrigin;                                // centre of mass when that group started waiting
+    private final Map<Object, LegSpec> baseSpecs = new LinkedHashMap<>();   // as the anchors report them
+    private final Map<Object, Double> postureShare = new HashMap<>();      // stand share in use (sitting lowers it)
+    private volatile Drive requestedDrive = Drive.NONE;
+    private boolean sitRequested;
+    private double hullBottom = Double.NaN;                     // lowest point of the ship along up (world), if known
+    private double crouch;                                      // 0 standing … 1 sitting
 
     /** Adds legs for new anchors, drops legs whose anchor is gone, and updates changed ones. */
     public void setLegs(Map<Object, LegSpec> specs) {
         legs.keySet().retainAll(specs.keySet());
+        baseSpecs.keySet().retainAll(specs.keySet());
+        postureShare.keySet().retainAll(specs.keySet());
         for (Map.Entry<Object, LegSpec> e : specs.entrySet()) {
+            baseSpecs.put(e.getKey(), e.getValue());
+            LegSpec spec = postured(e.getKey(), e.getValue());
             Leg leg = legs.get(e.getKey());
-            if (leg == null) legs.put(e.getKey(), new Leg(e.getKey(), e.getValue()));
-            else leg.spec = e.getValue();
+            if (leg == null) legs.put(e.getKey(), new Leg(e.getKey(), spec));
+            else leg.spec = spec;
         }
         snapshot = legs.values().stream().map(Leg::copy).toList();
     }
 
+    /** The walk and turn command; ignored while sitting (a sitting ship stays put). */
     public void setDrive(Drive drive) {
-        this.drive = drive == null ? Drive.NONE : drive;
+        this.requestedDrive = drive == null ? Drive.NONE : drive;
+        this.drive = crouch > 0 || sitRequested ? Drive.NONE : requestedDrive;
+    }
+
+    /**
+     * Sit (lower the ship toward the ground) or stand. Takes effect gradually over the next ticks.
+     *
+     * @param hullBottom the ship's lowest point along up (world), so the hull can come down to just above the
+     *                   ground; NaN if unknown (legs then fold to a fixed share of their length)
+     */
+    public void setSitting(boolean sitting, double hullBottom) {
+        this.sitRequested = sitting;
+        this.hullBottom = hullBottom;
+    }
+
+    /** 0 standing … 1 fully sitting. */
+    public double crouch() {
+        return crouch;
+    }
+
+    private LegSpec postured(Object key, LegSpec base) {
+        Double share = postureShare.get(key);
+        return share == null ? base : base.withStandShare(share);
+    }
+
+    /**
+     * Moves the crouch toward sitting or standing and lowers each leg's standing height accordingly: at full crouch
+     * the hips sit just high enough for the hull to clear the ground by {@link LocomotionTuning#SIT_CLEARANCE}, never
+     * lower than {@link LocomotionTuning#SIT_MIN_SHARE} of the leg, never higher than standing.
+     */
+    private void updatePosture(ShipState ship, double dt) {
+        double target = sitRequested ? 1 : 0;
+        double rate = target > crouch ? LocomotionTuning.SIT_DOWN_RATE : LocomotionTuning.STAND_UP_RATE;
+        crouch = target > crouch ? Math.min(target, crouch + rate * dt) : Math.max(target, crouch - rate * dt);
+        drive = crouch > 0 || sitRequested ? Drive.NONE : requestedDrive;
+        Vector3d up = ship.up();
+        for (Map.Entry<Object, LegSpec> e : baseSpecs.entrySet()) {
+            LegSpec base = e.getValue();
+            Leg leg = legs.get(e.getKey());
+            if (leg == null) continue;
+            if (crouch <= 0) {
+                postureShare.remove(e.getKey());
+                leg.spec = base;
+                continue;
+            }
+            double sitHeight;
+            if (Double.isFinite(hullBottom)) {
+                double hipAboveHull = FootPlanner.hip(base, ship).dot(up) - hullBottom;
+                sitHeight = hipAboveHull + LocomotionTuning.SIT_CLEARANCE;
+            } else {
+                sitHeight = LocomotionTuning.SIT_FALLBACK_SHARE * base.length();
+            }
+            sitHeight = Math.max(LocomotionTuning.SIT_MIN_SHARE * base.length(), Math.min(base.standHeight(), sitHeight));
+            double share = base.standShare() + (sitHeight / base.length() - base.standShare()) * smooth(crouch);
+            postureShare.put(e.getKey(), share);
+            leg.spec = base.withStandShare(share);
+        }
+    }
+
+    private static double smooth(double t) {
+        return t * t * (3 - 2 * t);
     }
 
     public Drive drive() {
@@ -57,6 +133,7 @@ public final class Locomotion {
     /** Plan one game tick: footholds, which legs lift, and step progress. */
     public void tick(ShipState ship, Terrain terrain, double dt) {
         Vector3d up = ship.up();
+        updatePosture(ship, dt);
         List<Leg> all = new ArrayList<>(legs.values());
 
         if (!all.containsAll(committed)) committed = List.of();
@@ -73,7 +150,12 @@ public final class Locomotion {
             Vector3d hip = FootPlanner.hip(leg.spec, ship);
             if (leg.stepping) continue;
             if (leg.planted == null) {
-                if (leg.foothold != null) leg.planted = new Vector3d(leg.foothold);   // first touch: grab the ground
+                // First touch: grab the ground at the leg's rest spot, not led by the hip's motion. The motion can't be
+                // trusted yet (Sable reports a velocity spike the tick a ship is assembled), and a foot planted where a
+                // spike pointed stayed there: under the other hip, legs crossed.
+                Vector3d rest = FootPlanner.foothold(leg.spec, ship, terrain, FootPlanner.home(leg.spec, ship, new Vector3d()));
+                if (rest != null) leg.planted = rest;
+                else if (leg.foothold != null) leg.planted = new Vector3d(leg.foothold);
             } else if (leg.foothold == null && leg.planted.distance(hip) > leg.spec.maxReach()) {
                 leg.planted = null;                                                   // lifted off: no ground in reach
             }

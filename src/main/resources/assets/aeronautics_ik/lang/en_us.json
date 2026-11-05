@@ -20,7 +20,7 @@
   "subtitles.aeronautics_ik.block.electro_lift_coil.discharge": "Plasma discharge",
   "subtitles.aeronautics_ik.block.superconductor.hum": "Superconductive resonance",
   "subtitles.aeronautics_ik.block.superconductor.buzz": "Electrical buzzing",
-  "message.aeronautics_ik.locomotion_core_help": "Locomotion Core: its glowing arrow points the way the ship walks. Redstone behind it, on top or below walks forward; in front of the arrow walks backward; on the left or right turns that way. Signal strength is speed.",
+  "message.aeronautics_ik.locomotion_core_help": "Locomotion Core: its glowing arrow points the way the ship walks. Redstone behind it or on top walks forward; in front of the arrow walks backward; on the left or right turns that way. Signal strength is speed. Redstone from below makes the ship sit: it lowers itself to the ground so you can climb on, and stands up again 5 seconds after the signal stops.",
   "tooltip.aeronautics_ik.probe_mover": "Hold to see how walking ships plan their steps",
   "gui.aeronautics_ik.save": "Save",
   "gui.aeronautics_ik.leg_length": "Leg Length",
@@ -42,5 +42,5 @@
   "gui.aeronautics_ik.foot.none": "None",
   "gui.aeronautics_ik.foot.cube": "Cube",
   "gui.aeronautics_ik.foot.claw": "Claw",
-  "gui.aeronautics_ik.humanoid_look_desc": "Look: the block in front dresses the segments, the block behind the knees and foot. Keep the robot upright and on course with two powered Advanced Gyroscopes: one in Gyroscope mode, one as an Inertial Damper"
+  "gui.aeronautics_ik.humanoid_look_desc": "Look: the block in front dresses the segments, the block behind the knees and foot. For a perfectly straight walk, add two powered Advanced Gyroscopes: one in Gyroscope mode, one as an Inertial Damper"
 }

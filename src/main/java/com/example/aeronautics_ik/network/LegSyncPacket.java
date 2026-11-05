@@ -21,12 +21,21 @@ import java.util.List;
  * Legs are identified by their Brain Controller's position (unique: ships live in their own plots).
  */
 public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d balancePoint, float pace, boolean driven,
-                            float strain)
+                            float strain, Vector3d up)
         implements CustomPacketPayload {
 
-    /** One leg. Foot, home and foothold are world positions; foot and foothold may be null (no footing). */
+    /**
+     * One leg. Foot, home and foothold are world positions; foot and foothold may be null (no footing). While
+     * stepping, {@code step} is the step itself, so clients can move the foot along it smoothly between updates.
+     */
     public record LegData(BlockPos anchor, float length, @Nullable Vector3d foot, boolean stepping, boolean supporting,
-                          float need, @Nullable Vector3d home, @Nullable Vector3d foothold) {}
+                          float need, @Nullable Vector3d home, @Nullable Vector3d foothold, @Nullable Step step) {}
+
+    /**
+     * A step in progress: from, to (world), progress {@code t} (0..1), how fast it advances ({@code rate}, per
+     * second) and how high the foot lifts ({@code height}). See {@code Leg.arc}.
+     */
+    public record Step(Vector3d from, Vector3d to, float t, float rate, float height) {}
 
     private static final int MAX_LEGS = 64;
 
@@ -46,14 +55,16 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
                 Vector3d home = (flags & 2) != 0 ? readVec(buf) : null;
                 Vector3d foothold = (flags & 4) != 0 ? readVec(buf) : null;
                 float need = buf.readFloat();
-                legs.add(new LegData(anchor, length, foot, (flags & 8) != 0, (flags & 16) != 0, need, home, foothold));
+                Step step = (flags & 32) != 0 ? new Step(readVec(buf), readVec(buf), buf.readFloat(), buf.readFloat(), buf.readFloat()) : null;
+                legs.add(new LegData(anchor, length, foot, (flags & 8) != 0, (flags & 16) != 0, need, home, foothold, step));
             }
             Vector3d com = readVec(buf);
             Vector3d balance = buf.readBoolean() ? readVec(buf) : null;
             float pace = buf.readFloat();
             boolean driven = buf.readBoolean();
             float strain = buf.readFloat();
-            return new LegSyncPacket(legs, com, balance, pace, driven, strain);
+            Vector3d up = readVec(buf);
+            return new LegSyncPacket(legs, com, balance, pace, driven, strain, up);
         }
 
         @Override
@@ -65,12 +76,19 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
                 buf.writeLong(leg.anchor().asLong());
                 buf.writeFloat(leg.length());
                 int flags = (leg.foot() != null ? 1 : 0) | (leg.home() != null ? 2 : 0) | (leg.foothold() != null ? 4 : 0)
-                        | (leg.stepping() ? 8 : 0) | (leg.supporting() ? 16 : 0);
+                        | (leg.stepping() ? 8 : 0) | (leg.supporting() ? 16 : 0) | (leg.step() != null ? 32 : 0);
                 buf.writeByte(flags);
                 if (leg.foot() != null) writeVec(buf, leg.foot());
                 if (leg.home() != null) writeVec(buf, leg.home());
                 if (leg.foothold() != null) writeVec(buf, leg.foothold());
                 buf.writeFloat(leg.need());
+                if (leg.step() != null) {
+                    writeVec(buf, leg.step().from());
+                    writeVec(buf, leg.step().to());
+                    buf.writeFloat(leg.step().t());
+                    buf.writeFloat(leg.step().rate());
+                    buf.writeFloat(leg.step().height());
+                }
             }
             writeVec(buf, p.com());
             buf.writeBoolean(p.balancePoint() != null);
@@ -78,6 +96,7 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
             buf.writeFloat(p.pace());
             buf.writeBoolean(p.driven());
             buf.writeFloat(p.strain());
+            writeVec(buf, p.up());
         }
     };
 

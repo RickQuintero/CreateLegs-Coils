@@ -21,7 +21,7 @@ public final class ModNetwork {
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         // "1" is the protocol version; bump when packet formats change.
-        PayloadRegistrar registrar = event.registrar("5");   // 5: shared leg config (width, foot), humanoid legs
+        PayloadRegistrar registrar = event.registrar("6");   // 6: leg sync carries steps (smooth client feet)
 
         // Walking ships: feet and debug picture, every tick
         registrar.playToClient(

@@ -38,6 +38,26 @@ public final class LocomotionTuning {
     public static final double HUMANOID_STAND_HEIGHT = 0.75;
     /** Feet rest straight under the hips, not out to the side. */
     public static final double HUMANOID_HOME_RADIUS = 0.0;
+    /**
+     * A humanoid foot re-steps once it's this share of the leg away from its spot (insect legs: STEP_TRIGGER). Feet
+     * under the hips can't wander the way splayed insect feet can: 0.2 is 1.2 blocks on a 6-block leg, less than the
+     * usual hip spacing, so a foot never settles under the other hip.
+     */
+    public static final double HUMANOID_STEP_TRIGGER = 0.2;
+
+    // ── Sitting (Locomotion Core, redstone from below) ──────────────────────
+
+    /** While sitting, the hull's lowest block hovers this far above the ground (blocks): a jump gets a player on. */
+    public static final double SIT_CLEARANCE = 0.15;
+    /** Legs never fold the hips lower than this fraction of their length (both leg solvers reach down to 5%). */
+    public static final double SIT_MIN_SHARE = 0.06;
+    /** Hip height (fraction of the leg) to sit at when the hull's height isn't known. */
+    public static final double SIT_FALLBACK_SHARE = 0.25;
+    /** How fast it sits down and stands up: share of the way per second (1.5 s down, 2 s up). */
+    public static final double SIT_DOWN_RATE = 1 / 1.5;
+    public static final double STAND_UP_RATE = 1 / 2.0;
+    /** After the sit signal ends, it stays down at least this long (ticks): 5 seconds. */
+    public static final int SIT_HOLD_TICKS = 100;
     /** Measured hip height ÷ this = leg length, so the ship stands at the height it was built at. */
     public static final double AUTO_LENGTH_FROM_HEIGHT = STAND_HEIGHT;
 

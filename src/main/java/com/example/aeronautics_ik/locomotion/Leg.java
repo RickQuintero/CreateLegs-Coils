@@ -54,12 +54,18 @@ public final class Leg {
     /** Where the foot is right now: planted, or along its step arc. Null when it has no footing. */
     @Nullable
     public Vector3d foot(Vector3dc up) {
-        if (stepping) {
-            double t = stepT;
-            double ease = t * t * (3 - 2 * t);
-            return new Vector3d(stepFrom).lerp(stepTo, ease).fma(Math.sin(Math.PI * t) * spec.stepHeight(), up);
-        }
+        if (stepping) return arc(stepFrom, stepTo, stepT, spec.stepHeight(), up);
         return planted == null ? null : new Vector3d(planted);
+    }
+
+    /**
+     * The foot along a step at progress {@code t} (0..1): eased from {@code from} to {@code to}, lifted by up to
+     * {@code height} mid-step. Shared with the client, which advances {@code t} smoothly between updates.
+     */
+    public static Vector3d arc(Vector3dc from, Vector3dc to, double t, double height, Vector3dc up) {
+        t = Math.max(0, Math.min(1, t));
+        double ease = t * t * (3 - 2 * t);
+        return new Vector3d(from).lerp(to, ease).fma(Math.sin(Math.PI * t) * height, up);
     }
 
     /** True when this leg is carrying weight: planted, not stepping, and within reach of its hip. */

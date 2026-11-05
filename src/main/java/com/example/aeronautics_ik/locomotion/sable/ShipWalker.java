@@ -61,6 +61,7 @@ public final class ShipWalker {
     private long lastTick = Long.MIN_VALUE;
     private Drive drive = Drive.NONE;
     private long driveSeen = Long.MIN_VALUE;
+    private long sitSeen = Long.MIN_VALUE / 2;   // "never": far in the past, but gameTime - sitSeen must not overflow
     private volatile boolean physicsFailed;
 
     /** A Brain Controller reporting its leg for this tick. */
@@ -72,6 +73,11 @@ public final class ShipWalker {
     public void drive(Drive drive, long gameTime) {
         this.drive = drive;
         this.driveSeen = gameTime;
+    }
+
+    /** A Locomotion Core asking the ship to sit this tick; without one for a tick it stands back up. */
+    public void sit(long gameTime) {
+        this.sitSeen = gameTime;
     }
 
     public boolean isLeader(BlockPos pos) {
@@ -96,6 +102,9 @@ public final class ShipWalker {
         }
         locomotion.setLegs(specs);
         leader = first;
+        // Sitting: down to just above the ground, measured from the ship's lowest point (its world bounds).
+        double hullBottom = ship.boundingBox() == null ? Double.NaN : ship.boundingBox().minY();
+        locomotion.setSitting(gameTime - sitSeen <= 1, hullBottom);
         locomotion.setDrive(gameTime - driveSeen <= 1 ? drive : Drive.NONE);
 
         ShipState state = SableShip.lastTick(ship);
@@ -134,11 +143,15 @@ public final class ShipWalker {
         for (Leg leg : locomotion.legs()) {
             Vector3d foot = leg.foot(up);
             Vector3d hip = state.pose.toWorld(leg.spec.hipLocal());
+            LegSyncPacket.Step step = leg.stepping && leg.stepSeconds > 0
+                    ? new LegSyncPacket.Step(new Vector3d(leg.stepFrom), new Vector3d(leg.stepTo), (float) leg.stepT,
+                            (float) (1 / leg.stepSeconds), (float) leg.spec.stepHeight())
+                    : null;
             data.add(new LegSyncPacket.LegData((BlockPos) leg.key, (float) leg.spec.length(), foot,
-                    leg.stepping, leg.supporting(hip), (float) leg.need, leg.home, leg.foothold));
+                    leg.stepping, leg.supporting(hip), (float) leg.need, leg.home, leg.foothold, step));
         }
         LegSyncPacket packet = new LegSyncPacket(data, new Vector3d(state.com), locomotion.balancePoint(),
-                (float) locomotion.pace(), locomotion.drive().active(), (float) locomotion.strain());
+                (float) locomotion.pace(), locomotion.drive().active(), (float) locomotion.strain(), up);
         for (UUID id : ship.getTrackingPlayers()) {
             ServerPlayer player = ship.getLevel().getServer().getPlayerList().getPlayer(id);
             if (player != null) PacketDistributor.sendToPlayer(player, packet);
