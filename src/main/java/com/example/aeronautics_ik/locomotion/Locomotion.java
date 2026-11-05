@@ -1,0 +1,264 @@
+package com.example.aeronautics_ik.locomotion;
+
+import org.joml.Vector3d;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * One ship's walking: its legs, where they step, and the forces they apply. Pure logic; the Sable integration
+ * feeds it the ship's state each game tick ({@link #tick}) and applies {@link #forces} each physics step.
+ *
+ * <pre>
+ *   setLegs ─ which Brain Controllers exist (added / removed / changed)
+ *   tick    ─ footholds → gait (who may lift) → steps → weight shift → pace   (game thread, 20 Hz)
+ *   forces  ─ support + grip + upright from the planted feet           (physics thread, every step)
+ * </pre>
+ */
+public final class Locomotion {
+
+    private final Map<Object, Leg> legs = new LinkedHashMap<>();
+    private volatile List<Leg> snapshot = List.of();   // for the physics thread
+    private volatile Drive drive = Drive.NONE;
+    private volatile double pace = 1.0;
+    private volatile double strain;                              // peak balance strain this tick (physics thread)
+    private volatile double lastStrain;                          // the last full tick's
+    private double balanceDepth = Double.POSITIVE_INFINITY;   // centre of mass inside the planted feet (debug)
+    private volatile Vector3d balancePoint;                     // where the body is shifting its weight to (null = none)
+    private List<Leg> committed = List.of();                    // next group to step, waiting for the weight shift
+    private Vector3d swayOrigin;                                // centre of mass when that group started waiting
+
+    /** Adds legs for new anchors, drops legs whose anchor is gone, and updates changed ones. */
+    public void setLegs(Map<Object, LegSpec> specs) {
+        legs.keySet().retainAll(specs.keySet());
+        for (Map.Entry<Object, LegSpec> e : specs.entrySet()) {
+            Leg leg = legs.get(e.getKey());
+            if (leg == null) legs.put(e.getKey(), new Leg(e.getKey(), e.getValue()));
+            else leg.spec = e.getValue();
+        }
+        snapshot = legs.values().stream().map(Leg::copy).toList();
+    }
+
+    public void setDrive(Drive drive) {
+        this.drive = drive == null ? Drive.NONE : drive;
+    }
+
+    public Drive drive() {
+        return drive;
+    }
+
+    public Collection<Leg> legs() {
+        return legs.values();
+    }
+
+    /** Plan one game tick: footholds, which legs lift, and step progress. */
+    public void tick(ShipState ship, Terrain terrain, double dt) {
+        Vector3d up = ship.up();
+        List<Leg> all = new ArrayList<>(legs.values());
+
+        if (!all.containsAll(committed)) committed = List.of();
+        if (committed.isEmpty()) swayOrigin = null;
+        else if (swayOrigin == null) swayOrigin = new Vector3d(ship.com);
+        Vector3d sway = swayOrigin == null ? new Vector3d() : ShipState.horizontal(new Vector3d(ship.com).sub(swayOrigin), up);
+
+        Drive d = drive;
+        for (Leg leg : all) {
+            if (committed.contains(leg)) leg.sway.set(sway);   // frozen once it lifts, cleared when it lands
+            else if (!leg.stepping) leg.sway.zero();
+            leg.home = FootPlanner.home(leg.spec, ship, intendedHipVelocity(leg, ship, d)).sub(leg.sway);
+            leg.foothold = FootPlanner.foothold(leg.spec, ship, terrain, leg.home);
+            Vector3d hip = FootPlanner.hip(leg.spec, ship);
+            if (leg.stepping) continue;
+            if (leg.planted == null) {
+                if (leg.foothold != null) leg.planted = new Vector3d(leg.foothold);   // first touch: grab the ground
+            } else if (leg.foothold == null && leg.planted.distance(hip) > leg.spec.maxReach()) {
+                leg.planted = null;                                                   // lifted off: no ground in reach
+            }
+        }
+
+        double speed = ShipState.horizontal(ship.velocity, up).length();
+        GaitScheduler.Plan plan = GaitScheduler.plan(all, ship, committed);
+        committed = plan.waiting();
+        for (Leg leg : plan.lift()) {
+            leg.stepping = true;
+            leg.stepFrom.set(leg.planted);
+            leg.stepTo.set(leg.foothold);
+            leg.stepT = 0;
+            double seconds = LocomotionTuning.STEP_TIME_BASE + LocomotionTuning.STEP_TIME_PER_BLOCK * leg.spec.length();
+            leg.stepSeconds = Math.max(LocomotionTuning.STEP_TIME_MIN, seconds / (1 + speed / leg.spec.length()));
+        }
+
+        for (Leg leg : all) {
+            if (!leg.stepping) continue;
+            if (leg.foothold != null && leg.foothold.distance(leg.stepTo) > LocomotionTuning.STEP_RETARGET) {
+                leg.stepTo.set(leg.foothold);   // follow the target while turning or speeding up
+            }
+            leg.stepT = Math.min(1, leg.stepT + dt / leg.stepSeconds);
+            if (leg.stepT >= 1) {
+                leg.stepping = false;
+                leg.planted = new Vector3d(leg.stepTo);
+            }
+        }
+        updateBalancePoint(all, ship);
+        updatePace(all, ship);
+        snapshot = all.stream().map(Leg::copy).toList();   // the physics thread reads copies
+    }
+
+    /**
+     * Weight shift: where the centre of mass should be. While a leg is up, safely inside the feet still down. While a
+     * group wants to step but lifting it would tip the ship, over the other feet (inside three or more, onto the line
+     * between two), so the body sways over them first and the gait lets the group go. "Safely" is
+     * {@link LocomotionTuning#SHIFT_DEPTH} balance margins deep, and the body only moves as far as it must (toward the
+     * middle of those feet), so the sway stays small.
+     */
+    public Vector3d balancePoint() {
+        return balancePoint;
+    }
+
+    /**
+     * The group that will want to step next, once it's past {@link LocomotionTuning#PRE_SHIFT_NEED}: the body starts
+     * swaying over the other feet while it still walks, so the group can lift without the ship stopping to wait.
+     */
+    private static List<Leg> upcomingGroup(List<Leg> all, ShipState ship) {
+        List<Leg> best = List.of();
+        double bestNeed = LocomotionTuning.PRE_SHIFT_NEED;
+        for (List<Leg> group : GaitScheduler.groups(all, ship)) {
+            double need = group.stream().mapToDouble(l -> l.need).max().orElse(0);
+            if (need >= bestNeed) { best = group; bestNeed = need; }
+        }
+        return best;
+    }
+
+    /** How the hip should be moving: the drive's walk and turn at full pace, or (undriven) how it is moving. */
+    private Vector3d intendedHipVelocity(Leg leg, ShipState ship, Drive d) {
+        Vector3d hip = FootPlanner.hip(leg.spec, ship);
+        if (!d.active()) return ship.velocityAt(hip);
+        Vector3d up = ship.up();
+        double meanLength = 0;
+        for (Leg l : legs.values()) meanLength += l.spec.length();
+        meanLength /= Math.max(1, legs.size());
+        Vector3d v = new Vector3d();
+        Vector3d fwd = ShipState.horizontal(ship.pose.dirToWorld(d.forwardLocal()), up);
+        if (fwd.lengthSquared() > 1e-9) v.set(fwd.normalize()).mul(d.speed() * LocomotionTuning.WALK_SPEED * meanLength);
+        double yaw = d.turn() * LocomotionTuning.TURN_RATE;
+        return v.add(new Vector3d(up).mul(yaw).cross(ShipState.horizontal(hip.sub(ship.com), up)));
+    }
+
+    private void updateBalancePoint(List<Leg> all, ShipState ship) {
+        balancePoint = null;
+        if (all.size() <= LocomotionTuning.DYNAMIC_MAX_LEGS) return;   // steps dynamically: no swaying
+        boolean anyStepping = all.stream().anyMatch(l -> l.stepping);
+        // While a group waits, or is about to want a step: shift over the feet that will stay down when it lifts.
+        // While stepping with three or more feet down (a crawl): keep the body inside them. A trot's two-foot swing
+        // needs no shifting.
+        List<Leg> leaving = anyStepping ? List.of() : committed;
+        if (!anyStepping && leaving.isEmpty()) leaving = upcomingGroup(all, ship);
+        if (!anyStepping && leaving.isEmpty()) return;
+        List<Vector3d> staying = new ArrayList<>();
+        Vector3d centre = new Vector3d();
+        double meanLength = 0;
+        for (Leg leg : all) {
+            meanLength += leg.spec.length();
+            if (leaving.contains(leg) || leg.stepping || !leg.supporting(FootPlanner.hip(leg.spec, ship))) continue;
+            staying.add(leg.planted);
+            centre.add(leg.planted);
+        }
+        meanLength /= all.size();
+        Vector3d up = ship.up();
+
+        if (staying.size() == 2 && !anyStepping) {
+            // Two feet: move toward the line between them (away from its ends), only until comfortably within the
+            // trot tolerance of it. The smaller the sway, the less the other legs are stretched by it.
+            Vector3d a = staying.get(0), b = staying.get(1);
+            double[] tl = GaitScheduler.lineOffset(a, b, ship.com, up);
+            double end = LocomotionTuning.LINE_END_MARGIN + 0.05;
+            double t = Math.max(end, Math.min(1 - end, tl[0]));
+            Vector3d onLine = new Vector3d(a).lerp(b, t);
+            Vector3d toLine = ShipState.horizontal(onLine.sub(ship.com), up);
+            double keep = 0.5 * LocomotionTuning.LINE_TOLERANCE * meanLength;   // stop this far short of the line
+            double dist = toLine.length();
+            if (t == tl[0] && dist <= keep) return;                           // already there: no sway
+            if (t == tl[0] && dist > keep) toLine.mul((dist - keep) / dist);
+            balancePoint = new Vector3d(ship.com).add(toLine);
+            return;
+        }
+        if (staying.size() < 3) return;
+        centre.div(staying.size());
+
+        SupportPolygon poly = SupportPolygon.of(staying, up);
+        double want = LocomotionTuning.SHIFT_DEPTH * LocomotionTuning.BALANCE_MARGIN * meanLength;
+        if (poly.depth(ship.com) >= want) return;                     // already safe: no sway
+        // Depth grows along the line from the centre of mass toward the middle of the feet; find where it's enough.
+        Vector3d toCentre = ShipState.horizontal(new Vector3d(centre).sub(ship.com), up);
+        double lo = 0, hi = 1;
+        if (poly.depth(new Vector3d(ship.com).add(toCentre)) < want) lo = hi;   // even the middle isn't enough: go there
+        for (int i = 0; i < 12 && lo < hi; i++) {
+            double mid = (lo + hi) / 2;
+            if (poly.depth(new Vector3d(ship.com).fma(mid, toCentre)) >= want) hi = mid; else lo = mid;
+        }
+        balancePoint = new Vector3d(ship.com).fma(hi, toCentre);
+    }
+
+    private void updatePace(List<Leg> all, ShipState ship) {
+        Vector3d up = ship.up();
+        double worstNeed = 0, meanLength = 0;
+        boolean anyStepping = false;
+        List<Vector3d> down = new ArrayList<>();
+        for (Leg leg : all) {
+            meanLength += leg.spec.length();
+            if (leg.stepping) { anyStepping = true; continue; }
+            worstNeed = Math.max(worstNeed, leg.need);   // set by the gait this tick
+            if (leg.supporting(FootPlanner.hip(leg.spec, ship))) down.add(leg.planted);
+        }
+        meanLength /= Math.max(1, all.size());
+        balanceDepth = SupportPolygon.of(down, up).depth(ship.com);
+
+        double target = 1 - (worstNeed - LocomotionTuning.PACE_FULL_NEED)
+                / (LocomotionTuning.PACE_STOP_NEED - LocomotionTuning.PACE_FULL_NEED);
+        target = Math.max(0, Math.min(1, target));
+        if (!committed.isEmpty()) target = 0;   // a group is waiting for the weight shift: pause, shift, step, go on
+        if (anyStepping && all.size() > 2 && down.size() >= 3) {
+            double margin = LocomotionTuning.BALANCE_MARGIN * meanLength;
+            target *= Math.max(0, Math.min(1, balanceDepth / margin));
+        }
+        // Struggling to stay balanced: walk slower, then not at all (standing still is the easiest to balance).
+        lastStrain = strain;
+        strain = 0;
+        target *= 1 - Math.max(0, Math.min(1, (lastStrain - LocomotionTuning.STRAIN_SLOW)
+                / (LocomotionTuning.STRAIN_STOP - LocomotionTuning.STRAIN_SLOW)));
+        pace += (target - pace) * LocomotionTuning.PACE_SMOOTHING;
+    }
+
+    /** Current pace (0..1): how much of the commanded walk/turn the legs can keep up with. */
+    public double pace() {
+        return pace;
+    }
+
+    /** How deep the centre of mass is inside the planted feet, in blocks (negative = outside). */
+    public double balanceDepth() {
+        return balanceDepth;
+    }
+
+    /** Forces for this physics step, from the latest plan. Safe to call from the physics thread. */
+    public SupportController.Output forces(ShipState ship, double dt) {
+        List<Leg> current = snapshot;
+        SupportController.Output out = current.isEmpty() ? SupportController.Output.NOTHING
+                : SupportController.compute(current, ship, drive, pace, balancePoint, dt);
+        strain = Math.max(out.strain(), strain);   // held until the next tick reads it
+        return out;
+    }
+
+    /** How hard balancing was over the last tick (see {@link SupportController.Output#strain}). */
+    public double strain() {
+        return lastStrain;
+    }
+
+    /** True when at least one leg has its foot on the ground. */
+    public boolean grounded() {
+        for (Leg leg : legs.values()) if (leg.planted != null) return true;
+        return false;
+    }
+}

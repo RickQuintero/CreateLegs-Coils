@@ -1,7 +1,6 @@
 package com.example.aeronautics_ik.registry;
 
 import com.example.aeronautics_ik.AeronauticsIK;
-import com.example.aeronautics_ik.item.LinkControllerItem;
 import com.example.aeronautics_ik.item.ProbeMoverItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -17,6 +16,10 @@ public final class ModItems {
             ITEMS.register("brain_controller", () ->
                     new BlockItem(ModBlocks.BRAIN_CONTROLLER.get(), new Item.Properties()));
 
+    public static final DeferredItem<BlockItem> HUMANOID_BRAIN_CONTROLLER =
+            ITEMS.register("humanoid_brain_controller", () ->
+                    new BlockItem(ModBlocks.HUMANOID_BRAIN_CONTROLLER.get(), new Item.Properties()));
+
     public static final DeferredItem<BlockItem> SUPERCONDUCTOR =
             ITEMS.register("superconductor", () ->
                     new BlockItem(ModBlocks.SUPERCONDUCTOR.get(), new Item.Properties()));
@@ -24,10 +27,6 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> GAIT_CLOCK =
             ITEMS.register("gait_clock", () ->
                     new BlockItem(ModBlocks.GAIT_CLOCK.get(), new Item.Properties()));
-
-    public static final DeferredItem<LinkControllerItem> LINK_CONTROLLER =
-            ITEMS.register("link_controller", () ->
-                    new LinkControllerItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredItem<ProbeMoverItem> PROBE_MOVER =
             ITEMS.register("probe_mover", () ->
@@ -44,6 +43,12 @@ public final class ModItems {
     public static final DeferredItem<BlockItem> ADVANCED_GYROSCOPE =
             ITEMS.register("advanced_gyroscope", () ->
                     new BlockItem(ModBlocks.ADVANCED_GYROSCOPE.get(), new Item.Properties()));
+
+    /** End-game short-range electrical weapon: the Electro Lift Coil's discharge, hand-held. */
+    public static final DeferredItem<com.example.aeronautics_ik.item.CoilWeaponItem> COIL_WEAPON =
+            ITEMS.register("coil_weapon", () ->
+                    new com.example.aeronautics_ik.item.CoilWeaponItem(new Item.Properties()
+                            .stacksTo(1).fireResistant().rarity(net.minecraft.world.item.Rarity.EPIC)));
 
     public static final DeferredItem<BlockItem> VELOCITY_INTERFACE =
             ITEMS.register("velocity_interface", () ->

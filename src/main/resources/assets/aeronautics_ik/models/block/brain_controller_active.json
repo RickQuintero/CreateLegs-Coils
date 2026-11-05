@@ -1,8 +1,10 @@
 {
-  "parent": "aeronautics_ik:block/brain_controller",
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:solid",
+  "model": "aeronautics_ik:models/block/brain_controller.obj",
+  "flip_v": false,
   "textures": {
-    "side":     "aeronautics_ik:block/brain_controller_side_active",
-    "top":      "aeronautics_ik:block/brain_controller_top_active",
-    "particle": "aeronautics_ik:block/brain_controller_side_active"
+    "sheet": "aeronautics_ik:block/brain_controller_active",
+    "particle": "aeronautics_ik:block/brain_controller_active"
   }
 }

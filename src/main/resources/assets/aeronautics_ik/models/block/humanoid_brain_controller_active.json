@@ -1,0 +1,10 @@
+{
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:solid",
+  "model": "aeronautics_ik:models/block/humanoid_brain_controller.obj",
+  "flip_v": false,
+  "textures": {
+    "sheet": "aeronautics_ik:block/humanoid_brain_controller_active",
+    "particle": "aeronautics_ik:block/humanoid_brain_controller_active"
+  }
+}

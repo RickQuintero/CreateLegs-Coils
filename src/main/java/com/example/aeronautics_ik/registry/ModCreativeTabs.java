@@ -23,11 +23,12 @@ public final class ModCreativeTabs {
                                 output.accept(ModItems.ELECTRO_LIFT_COIL.get());
                                 output.accept(ModItems.HEAVY_ELECTRO_LIFT.get());
                                 output.accept(ModItems.BRAIN_CONTROLLER.get());
+                                output.accept(ModItems.HUMANOID_BRAIN_CONTROLLER.get());
                                 output.accept(ModItems.GAIT_CLOCK.get());
                                 output.accept(ModItems.ADVANCED_GYROSCOPE.get());
-                                output.accept(ModItems.LINK_CONTROLLER.get());
                                 output.accept(ModItems.PROBE_MOVER.get());
                                 output.accept(ModItems.VELOCITY_INTERFACE.get());
+                                output.accept(ModItems.COIL_WEAPON.get());
                             })
                             .build());
 

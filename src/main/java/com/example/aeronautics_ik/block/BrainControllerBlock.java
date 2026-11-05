@@ -1,12 +1,12 @@
 package com.example.aeronautics_ik.block;
 
 import com.example.aeronautics_ik.blockentity.BrainControllerBlockEntity;
-import com.example.aeronautics_ik.network.OpenBrainConfigPacket;
-import com.example.aeronautics_ik.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import com.example.aeronautics_ik.network.OpenLegConfigPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -15,24 +15,25 @@ import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.network.PacketDistributor;
-import org.jetbrains.annotations.Nullable;
 
+/**
+ * Brain Controller: a leg anchor. Place it on a ship with its screen facing where the leg should reach.
+ * Use: opens its screen (leg length, knees). The blocks above and below it give the leg its look.
+ * The walking itself runs on Sable's ship ticks ({@link BrainControllerBlockEntity}).
+ */
 public class BrainControllerBlock extends BaseEntityBlock {
 
     public static final MapCodec<BrainControllerBlock> CODEC = simpleCodec(BrainControllerBlock::new);
 
-    /** True while the brain has linked bearings and is currently running (power > 0). */
-    public static final BooleanProperty  ACTIVE = BlockStateProperties.POWERED;
-    /** Horizontal direction the screen face looks toward. */
+    /** Lit while this leg is planted and carrying weight. */
+    public static final BooleanProperty ACTIVE = BlockStateProperties.POWERED;
+    /** The screen side: the leg reaches out this way. */
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     @Override
@@ -40,9 +41,7 @@ public class BrainControllerBlock extends BaseEntityBlock {
 
     public BrainControllerBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any()
-                .setValue(ACTIVE, false)
-                .setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(ACTIVE, false).setValue(FACING, Direction.NORTH));
     }
 
     @Override
@@ -52,10 +51,8 @@ public class BrainControllerBlock extends BaseEntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        // Screen faces the player: block front = opposite of player's looking direction.
-        return defaultBlockState()
-                .setValue(FACING, ctx.getHorizontalDirection().getOpposite())
-                .setValue(ACTIVE, false);
+        // Placed looking inward at the ship, the screen (and the leg) faces outward.
+        return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite()).setValue(ACTIVE, false);
     }
 
     @Override
@@ -64,35 +61,13 @@ public class BrainControllerBlock extends BaseEntityBlock {
     }
 
     @Override
-    public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(
-            Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide()) return null;
-        return createTickerHelper(type, ModBlockEntities.BRAIN_CONTROLLER.get(),
-                BrainControllerBlockEntity::serverTick);
-    }
-
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level,
-                                               BlockPos pos, Player player,
-                                               BlockHitResult hit) {
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
-        if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
-        if (!(level.getBlockEntity(pos) instanceof BrainControllerBlockEntity be))
+        if (!(player instanceof ServerPlayer sp) || !(level.getBlockEntity(pos) instanceof BrainControllerBlockEntity be)) {
             return InteractionResult.PASS;
-
-        BrainControllerBlockEntity.LegChainConfig cfg = be.getFirstChainConfig();
-        double stepRange  = cfg != null ? cfg.stepRange  : 2.0;
-        double stepHeight = cfg != null ? cfg.stepHeight : 0.8;
-        double fx = cfg != null ? cfg.footOffset.x : 0;
-        double fy = cfg != null ? cfg.footOffset.y : 0;
-        double fz = cfg != null ? cfg.footOffset.z : 0;
-
-        boolean motorFlip    = cfg != null && cfg.motorFlip;
-        boolean redstoneStep = be.getStepMode() == BrainControllerBlockEntity.StepMode.REDSTONE_STEP;
-        PacketDistributor.sendToPlayer(sp,
-                new OpenBrainConfigPacket(pos, stepRange, stepHeight, fx, fy, fz,
-                        be.getGlobalSpeed(), be.isVisualize(), motorFlip, redstoneStep));
-        return InteractionResult.SUCCESS;
+        }
+        PacketDistributor.sendToPlayer(sp, new OpenLegConfigPacket(pos, false, be.legConfig(), (float) be.legLength()));
+        return InteractionResult.CONSUME;
     }
 
     @Override

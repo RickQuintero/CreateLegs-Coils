@@ -4,7 +4,6 @@ import com.example.aeronautics_ik.AeronauticsIK;
 import com.example.aeronautics_ik.blockentity.AdvancedGyroscopeBlockEntity;
 import com.example.aeronautics_ik.blockentity.ElectroLiftCoilBlockEntity;
 import com.example.aeronautics_ik.blockentity.HeavyElectroLiftBlockEntity;
-import com.example.aeronautics_ik.blockentity.SuperconductorBlockEntity;
 import com.example.aeronautics_ik.blockentity.VelocityInterfaceBlockEntity;
 import com.example.aeronautics_ik.client.particle.ElectricArcParticle;
 import com.example.aeronautics_ik.registry.ModBlockEntities;
@@ -38,6 +37,13 @@ public final class ModClientEvents {
                 ElectromagneticShaderManager::setShader);
     }
 
+    /** Re-read the Coil Weapon's muzzle position when resources reload (e.g. after re-exporting from Blockbench). */
+    @SubscribeEvent
+    public static void registerReloadListeners(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                resourceManager -> CoilBeamEffects.clearModelCache());
+    }
+
     @SubscribeEvent
     public static void registerParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.ELECTRIC_ARC.get(),
@@ -46,20 +52,11 @@ public final class ModClientEvents {
 
     @SubscribeEvent
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
-        event.register(new ModelResourceLocation(
-                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/advanced_gyroscope"), "standalone"));
-        event.register(new ModelResourceLocation(
-                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/advanced_gyroscope_glow"), "standalone"));
+        AdvancedGyroscopeRenderer.MODELS.forEach(event::register);
         event.register(new ModelResourceLocation(
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/electro_lift_coil_glow"), "standalone"));
         event.register(new ModelResourceLocation(
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/heavy_electro_lift_glow"), "standalone"));
-        event.register(new ModelResourceLocation(
-                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/superconductor"), "standalone"));
-        event.register(new ModelResourceLocation(
-                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/superconductor_glow"), "standalone"));
-        event.register(new ModelResourceLocation(
-                ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/superconductor_shader"), "standalone"));
         event.register(new ModelResourceLocation(
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/electro_lift_coil_shader"), "standalone"));
         event.register(new ModelResourceLocation(
@@ -84,8 +81,15 @@ public final class ModClientEvents {
                 ModBlockEntities.VELOCITY_INTERFACE.get(),
                 VelocityInterfaceRenderer::new);
 
+        // The Superconductor has no renderer: it's an ordinary block model, baked into the chunk mesh, so thousands
+        // of them cost nothing per frame (see SuperconductorField for its arcs and hum).
+
+        // Procedural legs (and the walking debug view with a Probe Mover)
         event.registerBlockEntityRenderer(
-                ModBlockEntities.SUPERCONDUCTOR.get(),
-                SuperconductorRenderer::new);
+                ModBlockEntities.BRAIN_CONTROLLER.get(),
+                BrainControllerRenderer::new);
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.HUMANOID_BRAIN_CONTROLLER.get(),
+                HumanoidBrainControllerRenderer::new);
     }
 }

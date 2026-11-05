@@ -1,23 +1,24 @@
 package com.example.aeronautics_ik.block;
 
 import com.example.aeronautics_ik.blockentity.SuperconductorBlockEntity;
-import com.example.aeronautics_ik.registry.ModBlockEntities;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
+/**
+ * A full, solid block drawn as an ordinary model (RenderShape.MODEL): it goes into the chunk mesh once, its faces
+ * against other blocks are culled, and nothing about it runs per frame or per tick. No ticker. See
+ * {@link SuperconductorBlockEntity} for why it still has a block entity.
+ */
 public class SuperconductorBlock extends BaseEntityBlock {
 
     public static final MapCodec<SuperconductorBlock> CODEC = simpleCodec(SuperconductorBlock::new);
@@ -39,18 +40,10 @@ public class SuperconductorBlock extends BaseEntityBlock {
     }
 
     @Override protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
-    @Override public RenderShape getRenderShape(BlockState s) { return RenderShape.ENTITYBLOCK_ANIMATED; }
+    @Override public RenderShape getRenderShape(BlockState s) { return RenderShape.MODEL; }
 
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new SuperconductorBlockEntity(pos, state);
-    }
-
-    @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
-            Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide()) return null;
-        return createTickerHelper(type, ModBlockEntities.SUPERCONDUCTOR.get(),
-                SuperconductorBlockEntity::serverTick);
     }
 }

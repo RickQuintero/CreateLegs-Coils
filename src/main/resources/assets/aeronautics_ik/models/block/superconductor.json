@@ -1,9 +1,39 @@
 {
-  "loader": "neoforge:obj",
-  "render_type": "minecraft:solid",
-  "model": "aeronautics_ik:models/block/superconductor.obj",
-  "flip_v": true,
-"textures": {
-    "particle": "aeronautics_ik:block/superconductor"
-  }
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout_mipped",
+  "textures": {
+    "particle": "aeronautics_ik:block/superconductor_side",
+    "side": "aeronautics_ik:block/superconductor_side",
+    "end": "aeronautics_ik:block/superconductor_end",
+    "field_side": "aeronautics_ik:block/superconductor_field_side",
+    "field_end": "aeronautics_ik:block/superconductor_field_end"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "down": {"uv": [0, 0, 16, 16], "texture": "#end", "cullface": "down"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#end", "cullface": "up"},
+        "north": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "north"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "south"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "west"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#side", "cullface": "east"}
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "shade": false,
+      "neoforge_data": {"block_light": 15, "sky_light": 15, "ambient_occlusion": false},
+      "faces": {
+        "down": {"uv": [0, 0, 16, 16], "texture": "#field_end", "cullface": "down"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#field_end", "cullface": "up"},
+        "north": {"uv": [0, 0, 16, 16], "texture": "#field_side", "cullface": "north"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#field_side", "cullface": "south"},
+        "west": {"uv": [0, 0, 16, 16], "texture": "#field_side", "cullface": "west"},
+        "east": {"uv": [0, 0, 16, 16], "texture": "#field_side", "cullface": "east"}
+      }
+    }
+  ]
 }

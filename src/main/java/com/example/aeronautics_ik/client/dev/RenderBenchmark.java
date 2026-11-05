@@ -1,0 +1,380 @@
+package com.example.aeronautics_ik.client.dev;
+
+import com.example.aeronautics_ik.AeronauticsIK;
+import com.example.aeronautics_ik.client.SuperconductorField;
+import com.example.aeronautics_ik.block.BrainControllerBlock;
+import com.example.aeronautics_ik.block.GaitClockBlock;
+import com.example.aeronautics_ik.block.HumanoidBrainControllerBlock;
+import com.example.aeronautics_ik.leg.FootType;
+import com.example.aeronautics_ik.leg.LegConfig;
+import com.example.aeronautics_ik.leg.LegController;
+import com.example.aeronautics_ik.registry.ModBlocks;
+import net.minecraft.core.Direction;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Development-only rendering benchmark: how frame time scales with block count, in the world and on ships.
+ *
+ * <p>Inert unless the game runs with {@code -Daeronautics_ik.bench=true} ({@code gradlew runBench}). Then it creates a
+ * superflat world, and for each scenario places the blocks from the integrated server, lets the chunk meshes rebuild,
+ * records every frame's duration for a few seconds and writes the results to {@code aik_bench.txt} in the game
+ * directory (and the log, prefixed {@code [aik-bench]}). It quits when done.
+ */
+@EventBusSubscriber(modid = AeronauticsIK.MOD_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+public final class RenderBenchmark {
+
+    /** "true": the performance suite; "legs": the leg showcase (customization and humanoid legs, screenshots). */
+    private static final String SUITE = System.getProperty("aeronautics_ik.bench", "");
+    private static final boolean ENABLED = !SUITE.isEmpty() && !SUITE.equals("false");
+    private static final int SETTLE_TICKS = 80;    // chunk meshes rebuild, arcs and hum start
+    private static final int MEASURE_TICKS = 120;  // 6 s of frames
+    private static final int CAM_X = 0, CAM_Y = 22, CAM_Z = -26;
+
+    private RenderBenchmark() {}
+
+    /** @param camera where to look from ({@code /tp} x y z yaw pitch); @param time {@code /time set} value */
+    private record Step(String name, int blocks, Setup setup, String camera, String time) {
+        Step(String name, int blocks, Setup setup) {
+            this(name, blocks, setup, CAM_X + " " + CAM_Y + " " + CAM_Z + " 0 0", "noon");
+        }
+    }
+
+    private static final List<Step> STEPS = new ArrayList<>();
+    private static final List<BlockPos> PLACED = new ArrayList<>();
+    private static final List<String> RESULTS = new ArrayList<>();
+    private static final List<Long> FRAMES = new ArrayList<>();
+
+    private static boolean worldRequested;
+    private static int step = -1;
+    private static int timer;
+    private static boolean measuring;
+    private static long lastFrame;
+    private static List<Vec3> centresBefore = List.of();
+
+    // ── Scenarios ───────────────────────────────────────────────────────────────
+
+    private static void plan() {
+        if (SUITE.equals("legs")) {
+            planLegs();
+            return;
+        }
+        BlockState sc = ModBlocks.SUPERCONDUCTOR.get().defaultBlockState();
+        BlockState core = ModBlocks.GAIT_CLOCK.get().defaultBlockState();
+        BlockState coil = ModBlocks.ELECTRO_LIFT_COIL.get().defaultBlockState();
+        STEPS.add(new Step("baseline (nothing placed)", 0, l -> {}));
+        int[][] walls = {{100, 10, 10, 1}, {500, 25, 20, 1}, {1000, 25, 20, 2}, {3000, 30, 25, 4}, {3720, 31, 30, 4}};
+        for (int[] w : walls) {
+            STEPS.add(new Step("Superconductor wall " + w[1] + "x" + w[2] + "x" + w[3], w[0], l -> box(l, sc, -w[1] / 2, 6, 10, w[1], w[2], w[3], 1)));
+        }
+        // Worst case for the new model: no two Superconductors touch, so no face is ever culled.
+        STEPS.add(new Step("Superconductor lattice 20x15x10, every other block (nothing culled)", 3000, l -> box(l, sc, -20, 6, 10, 20, 15, 10, 2)));
+        STEPS.add(new Step("Locomotion Core wall 30x25x4 (reference)", 3000, l -> box(l, core, -15, 6, 10, 30, 25, 4, 1)));
+        STEPS.add(new Step("Electro Lift Coil wall 25x20x2 (still a per-frame renderer)", 1000, l -> box(l, coil, -12, 6, 10, 25, 20, 2, 1)));
+        STEPS.add(new Step("Electro Lift Coil wall 30x25x4 (still a per-frame renderer)", 3000, l -> box(l, coil, -15, 6, 10, 30, 25, 4, 1)));
+        // Ships, kept (not cleared) from one step to the next: 1, 2, 3 ships of 1000, then a 3000 one on top.
+        for (int k = 0; k < 3; k++) {
+            int x0 = -18 + 13 * k;
+            int n = k + 1;
+            STEPS.add(new Step(n + " ship(s) of 1000 Superconductors (10x10x10)", 1000 * n, l -> ship(l, sc, x0, 6, 10, 10, 10, 10)));
+        }
+        STEPS.add(new Step("4 ships: + one of 3000 Superconductors (15x20x10)", 6000, l -> ship(l, sc, -7, 20, 10, 15, 20, 10)));
+        // Close up, inside arc range, to see the arcs, the hum's budget and the glow: by day, then at night.
+        STEPS.add(new Step("4 ships, 6000 Superconductors, close up (arcs in range), day", 6000, l -> {}, "0 11 0 0 0", "noon"));
+        STEPS.add(new Step("4 ships, 6000 Superconductors, close up (arcs in range), night", 6000, l -> {}, "0 11 0 0 0", "midnight"));
+    }
+
+    private interface Setup { void run(ServerLevel level); }
+
+    // ── Leg showcase ────────────────────────────────────────────────────────────
+
+    private static void planLegs() {
+        BlockState brain = ModBlocks.BRAIN_CONTROLLER.get().defaultBlockState().setValue(BrainControllerBlock.FACING, Direction.NORTH);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        // 1. Insect legs, length 6: every foot, root/tip widths, knees, and materials (below = segments, above = knees).
+        Object[][] insects = {
+                {LegConfig.DEFAULT, air, air},
+                {new LegConfig(6, 1, 0, 0, FootType.CLAW), Blocks.COPPER_BLOCK.defaultBlockState(), Blocks.GOLD_BLOCK.defaultBlockState()},
+                {new LegConfig(6, 2, 0, 0, FootType.NONE), Blocks.SEA_LANTERN.defaultBlockState(), Blocks.IRON_BLOCK.defaultBlockState()},
+                {new LegConfig(6, 1, 16, 3, FootType.CUBE), Blocks.GLASS.defaultBlockState(), Blocks.GLOWSTONE.defaultBlockState()},
+                {new LegConfig(6, 3, 4, 14, FootType.CLAW), Blocks.OAK_LOG.defaultBlockState(), Blocks.DIAMOND_BLOCK.defaultBlockState()},
+                {new LegConfig(6, 4, 10, 4, FootType.CLAW), Blocks.NETHERITE_BLOCK.defaultBlockState(), Blocks.AMETHYST_BLOCK.defaultBlockState()},
+        };
+        STEPS.add(new Step("insect legs: default | claw copper/gold | no foot, 2 knees, sea lantern | root 16 tip 3 glass/glowstone | root 4 tip 14, 3 knees | 4 knees, claw", 6, l -> {
+            for (int i = 0; i < insects.length; i++) {
+                BlockPos at = new BlockPos(-15 + 6 * i, 20, 10);
+                put(l, at.below(), (BlockState) insects[i][1]);
+                put(l, at.above(), (BlockState) insects[i][2]);
+                leg(l, at, brain, (LegConfig) insects[i][0]);
+            }
+        }, "0 25 -12 0 15", "noon"));
+        STEPS.add(new Step("insect legs at night (glowing materials)", 6, l -> {}, "0 25 -12 0 15", "midnight"));
+        // 2. Long legs: 32 blocks with 1 knee, 20 with 8, 32 with 16.
+        STEPS.add(new Step("long legs: 32 / 1 knee, 20 / 8 knees, 32 / 16 knees", 3, l -> {
+            leg(l, new BlockPos(-14, 44, 16), brain, new LegConfig(32, 1, 0, 0, FootType.CUBE));
+            leg(l, new BlockPos(0, 44, 16), brain, new LegConfig(20, 8, 12, 5, FootType.CLAW));
+            leg(l, new BlockPos(14, 44, 16), brain, new LegConfig(32, 16, 0, 0, FootType.CLAW));
+        }, "0 30 -42 0 0", "noon"));
+        // 3. Humanoid robots: front view, side view, and a styled side view (front/back blocks, 3 knees, claws).
+        STEPS.add(new Step("humanoid robots: front | side | side with 3 knees, claws, root 12 tip 6, front copper / back gold", 6, l -> {
+            robot(l, -9, 20, 10, Direction.NORTH, LegConfig.DEFAULT.withLength(6), null, null);
+            robot(l, 0, 20, 10, Direction.WEST, LegConfig.DEFAULT.withLength(6), null, null);
+            robot(l, 9, 20, 10, Direction.WEST, new LegConfig(6, 3, 12, 6, FootType.CLAW),
+                    Blocks.COPPER_BLOCK.defaultBlockState(), Blocks.GOLD_BLOCK.defaultBlockState());
+        }, "0 21 -6 0 5", "noon"));
+        // 4. A humanoid robot walking: a real ship, two humanoid legs, a Locomotion Core driven by a redstone block.
+        STEPS.add(new Step("humanoid ship: assembled, standing up", 2, l -> walker(l, 0, false), "14 -55 10 90 5", "noon"));
+        for (int i = 1; i <= 3; i++) {
+            STEPS.add(new Step("humanoid ship: walking (" + i + ")", 2, l -> {}, "14 -55 10 90 5", "noon"));
+        }
+        // 5. The same robot the way players build walkers: one Advanced Gyroscope holding it upright (Gyroscope
+        // mode), one holding its heading (Inertial Damper).
+        STEPS.add(new Step("humanoid ship + 2 gyroscopes: assembled, standing up", 2, l -> walker(l, 60, true), "74 -55 10 90 5", "noon"));
+        for (int i = 1; i <= 3; i++) {
+            STEPS.add(new Step("humanoid ship + 2 gyroscopes: walking (" + i + ")", 2, l -> {}, "74 -55 10 90 5", "noon"));
+        }
+    }
+
+    /** Diagnostics: each walking ship's pose, motion, mass and legs (server thread). */
+    private static void logWalkers(int t) {
+        for (var e : com.example.aeronautics_ik.locomotion.sable.ShipWalker.all().entrySet()) {
+            var state = com.example.aeronautics_ik.locomotion.sable.SableShip.lastTick(e.getKey());
+            if (state == null) continue;
+            org.joml.Vector3d up = state.up(), shipUp = state.shipUp();
+            double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up.dot(shipUp)))));
+            var loco = e.getValue().locomotion();
+            StringBuilder sb = new StringBuilder(String.format(Locale.ROOT,
+                    "walk t=%3d com=(%.2f %.2f %.2f) tilt=%.1f vel=(%.2f %.2f %.2f) angVel=(%.2f %.2f %.2f) mass=%.0f I=(%.0f %.0f %.0f) strain=%.2f pace=%.2f |",
+                    t, state.com.x, state.com.y, state.com.z, tilt, state.velocity.x, state.velocity.y, state.velocity.z,
+                    state.angularVelocity.x, state.angularVelocity.y, state.angularVelocity.z, state.mass,
+                    state.inertia.m00(), state.inertia.m11(), state.inertia.m22(), loco.strain(), loco.pace()));
+            for (var leg : loco.legs()) {
+                org.joml.Vector3d hip = state.pose.toWorld(leg.spec.hipLocal());
+                org.joml.Vector3d foot = leg.foot(up);
+                sb.append(String.format(Locale.ROOT, " [%s %s need=%.2f hip=(%.1f %.1f %.1f) foot=%s]",
+                        leg.key, leg.stepping ? "step" : leg.planted != null ? "plant" : "none", leg.need, hip.x, hip.y, hip.z,
+                        foot == null ? "-" : String.format(Locale.ROOT, "(%.1f %.1f %.1f)", foot.x, foot.y, foot.z)));
+            }
+            log(sb.toString());
+        }
+    }
+
+    private static void put(ServerLevel l, BlockPos p, BlockState s) {
+        l.setBlock(p, s, Block.UPDATE_CLIENTS);
+        PLACED.add(p.immutable());
+    }
+
+    private static void leg(ServerLevel l, BlockPos p, BlockState controller, LegConfig cfg) {
+        put(l, p, controller);
+        if (l.getBlockEntity(p) instanceof LegController c) c.configure(cfg);
+    }
+
+    /** A torso (3 wide, 4 tall) on two humanoid hips facing {@code front}, with optional front/back look blocks. */
+    private static void robot(ServerLevel l, int x, int y, int z, Direction front, LegConfig cfg, BlockState frontLook, BlockState backLook) {
+        BlockState hip = ModBlocks.HUMANOID_BRAIN_CONTROLLER.get().defaultBlockState().setValue(HumanoidBrainControllerBlock.FACING, front);
+        Direction side = front.getClockWise();
+        for (int s = -1; s <= 1; s += 2) {
+            BlockPos h = new BlockPos(x, y, z).relative(side, s);
+            leg(l, h, hip, cfg);
+            if (frontLook != null) put(l, h.relative(front), frontLook);
+            if (backLook != null) put(l, h.relative(front.getOpposite()), backLook);
+        }
+        for (int s = -1; s <= 1; s++)
+            for (int dy = 1; dy <= 4; dy++) put(l, new BlockPos(x, y + dy, z).relative(side, s), Blocks.IRON_BLOCK.defaultBlockState());
+    }
+
+    /** A walking humanoid ship on the ground: hips 4.5 above it (standing height of 6-block legs), walking south. */
+    private static void walker(ServerLevel l, int x, boolean gyros) {
+        int y = -56;   // superflat ground top is y = -61, standing on -60; hip centre -55.5 is 4.5 above
+        robot(l, x, y, 0, Direction.SOUTH, LegConfig.DEFAULT.withLength(6), null, null);
+        put(l, new BlockPos(x, y + 5, 0), ModBlocks.GAIT_CLOCK.get().defaultBlockState().setValue(GaitClockBlock.FACING, Direction.NORTH));
+        put(l, new BlockPos(x, y + 6, 0), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        if (gyros) {
+            // Either side of the redstone block, so both are powered: left upright (Gyroscope), right heading (Damper).
+            for (int s = -1; s <= 1; s += 2) {
+                BlockPos g = new BlockPos(x + s, y + 6, 0);
+                put(l, g, ModBlocks.ADVANCED_GYROSCOPE.get().defaultBlockState()
+                        .setValue(com.example.aeronautics_ik.block.AdvancedGyroscopeBlock.POWERED, true));
+                if (l.getBlockEntity(g) instanceof com.example.aeronautics_ik.blockentity.AdvancedGyroscopeBlockEntity be) {
+                    be.setConfig(s < 0 ? 0 : 1, 1.0f);
+                }
+            }
+        }
+        PLACED.clear();   // it becomes a ship
+        command(l.getServer(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d", x - 1, y, 0, x + 1, y + 6, 0));
+    }
+
+    // ── Placement (server thread) ───────────────────────────────────────────────
+
+    private static void box(ServerLevel l, BlockState s, int x0, int y0, int z0, int w, int h, int d, int spacing) {
+        for (int x = 0; x < w; x++)
+            for (int y = 0; y < h; y++)
+                for (int z = 0; z < d; z++) {
+                    BlockPos p = new BlockPos(x0 + x * spacing, y0 + y * spacing, z0 + z * spacing);
+                    l.setBlock(p, s, Block.UPDATE_CLIENTS);
+                    PLACED.add(p);
+                }
+    }
+
+    private static void ship(ServerLevel l, BlockState s, int x0, int y0, int z0, int w, int h, int d) {
+        box(l, s, x0, y0, z0, w, h, d, 1);
+        PLACED.clear();   // they move into the ship; nothing to clear in the world afterwards
+        command(l.getServer(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d",
+                x0, y0, z0, x0 + w - 1, y0 + h - 1, z0 + d - 1));
+    }
+
+    private static void clear(ServerLevel l) {
+        for (BlockPos p : PLACED) l.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        PLACED.clear();
+    }
+
+    private static void command(MinecraftServer server, String cmd) {
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), cmd);
+    }
+
+    // ── Driver ──────────────────────────────────────────────────────────────────
+
+    @SubscribeEvent
+    public static void onTick(ClientTickEvent.Post event) {
+        if (!ENABLED) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!worldRequested && mc.screen instanceof TitleScreen) {
+            worldRequested = true;
+            mc.options.pauseOnLostFocus = false;
+            mc.options.enableVsync().set(false);
+            mc.options.framerateLimit().set(260);
+            mc.options.renderDistance().set(12);
+            GameRules rules = new GameRules();
+            rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+            rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+            rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+            mc.createWorldOpenFlows().createFreshLevel("aik_bench_" + System.currentTimeMillis(),
+                    new LevelSettings("aik_bench", GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules, WorldDataConfiguration.DEFAULT),
+                    new WorldOptions(0L, false, false),
+                    ra -> ra.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+                    mc.screen);
+            return;
+        }
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (mc.level == null || mc.player == null || server == null) return;
+
+        if (step == -1) {
+            plan();
+            step = 0;
+            timer = 0;
+            server.execute(() -> {
+                command(server, "time set noon");
+                command(server, String.format(Locale.ROOT, "tp @a %d %d %d 0 0", CAM_X, CAM_Y, CAM_Z));
+            });
+            timer = -100;   // let the spawn chunks load
+            return;
+        }
+        if (step >= STEPS.size()) return;
+        timer++;
+        if (SUITE.equals("legs") && STEPS.get(step).name.contains("ship") && timer % 5 == 0) {
+            int t = timer;
+            server.execute(() -> logWalkers(t));
+        }
+        if (timer == 0) {
+            Step s = STEPS.get(step);
+            Runnable placeIt = () -> {
+                ServerLevel l = server.overworld();
+                clear(l);   // world blocks of the last step (ships keep theirs: they're no longer in PLACED)
+                s.setup.run(l);
+                command(server, "tp @a " + s.camera);
+                command(server, "time set " + s.time);
+            };
+            server.execute(placeIt);
+            log("step " + (step + 1) + "/" + STEPS.size() + ": " + s.name);
+        } else if (timer == SETTLE_TICKS) {
+            FRAMES.clear();
+            lastFrame = 0;
+            measuring = true;
+            centresBefore = SuperconductorField.shipCentres();
+        } else if (timer == SETTLE_TICKS + MEASURE_TICKS) {
+            measuring = false;
+            record(STEPS.get(step));
+            // Proof of what was on screen: screenshots/aik_bench_NN.png
+            net.minecraft.client.Screenshot.grab(mc.gameDirectory, String.format(Locale.ROOT, "aik_%s_%02d.png", SUITE.equals("legs") ? "legs" : "bench", step + 1),
+                    mc.getMainRenderTarget(), msg -> {});
+            step++;
+            timer = -1;
+            if (step >= STEPS.size()) finish(mc);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onFrame(RenderFrameEvent.Pre event) {
+        if (!ENABLED || !measuring) return;
+        long now = System.nanoTime();
+        if (lastFrame != 0) FRAMES.add(now - lastFrame);
+        lastFrame = now;
+    }
+
+    private static void record(Step s) {
+        long[] f = FRAMES.stream().mapToLong(Long::longValue).sorted().toArray();
+        double total = Arrays.stream(f).sum() / 1e6;
+        double avg = f.length == 0 ? 0 : total / f.length;
+        double p95 = f.length == 0 ? 0 : f[(int) Math.min(f.length - 1, Math.floor(f.length * 0.95))] / 1e6;
+        double worst = f.length == 0 ? 0 : f[f.length - 1] / 1e6;
+        double fps = avg == 0 ? 0 : 1000 / avg;
+        List<Vec3> after = SuperconductorField.shipCentres();
+        double drift = 0;
+        for (int i = 0; i < Math.min(after.size(), centresBefore.size()); i++) drift = Math.max(drift, after.get(i).distanceTo(centresBefore.get(i)));
+        String line = String.format(Locale.ROOT,
+                "%-72s blocks %5d | %6.1f fps | avg %6.2f ms | p95 %6.2f ms | worst %7.2f ms | ships %d, tracked %d, arcs %d, drift %.1f",
+                s.name, s.blocks, fps, avg, p95, worst, SuperconductorField.ships(), SuperconductorField.tracked(), SuperconductorField.arcs(), drift);
+        RESULTS.add(line);
+        log(line);
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        for (Vec3 c : after) {
+            log(String.format(Locale.ROOT, "   ship centre %.1f %.1f %.1f, %.1f blocks from the camera", c.x, c.y, c.z, c.distanceTo(cam)));
+        }
+    }
+
+    private static void finish(Minecraft mc) {
+        Minecraft m = Minecraft.getInstance();
+        String header = String.format(Locale.ROOT, "Aeronautics render benchmark  window %dx%d  render distance %d  renderer %s%n",
+                m.getWindow().getWidth(), m.getWindow().getHeight(), m.options.renderDistance().get(),
+                net.neoforged.fml.ModList.get().isLoaded("sodium") ? "Sodium" : "vanilla");
+        try {
+            Files.writeString(Path.of(SUITE.equals("legs") ? "aik_bench_legs.txt" : "aik_bench.txt"), header + String.join(System.lineSeparator(), RESULTS) + System.lineSeparator());
+        } catch (IOException e) {
+            log("could not write aik_bench.txt: " + e);
+        }
+        log("done");
+        mc.stop();
+    }
+
+    private static void log(String s) {
+        AeronauticsIK.LOGGER.info("[aik-bench] {}", s);
+    }
+}

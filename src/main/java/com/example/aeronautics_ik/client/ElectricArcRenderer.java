@@ -31,7 +31,9 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Renders fractal electric-arc structures for Superconductors and ElectroLiftCoils.
+ * Renders fractal electric-arc structures for Superconductors, ElectroLiftCoils and the
+ * Coil Weapon's beams ({@link CoilBeamEffects} supplies the beams; {@link #buildBolt} draws them
+ * with the same {@code branch()} fractal and colour ramp as the coils).
  *
  * Proximity detection runs on the GAME THREAD in receive() — two targeted
  * raycasts (downward + facing direction) sample the nearest solid surface and
@@ -90,6 +92,18 @@ public final class ElectricArcRenderer {
     private static final long TTL_MS = 2_000;
 
     // ── Entry point (game thread) ─────────────────────────────────────────────
+
+    /**
+     * A Superconductor arc chosen by {@link SuperconductorField}: drawn densely (as if a surface were near, since it
+     * comes off an exposed face) with no raycasts. Refreshed every frame while it lives.
+     */
+    static void putAmbient(BlockPos key, Vec3 pos, Vec3 facing) {
+        STATES.put(key, new ArcState(pos, facing, 15, false, 0.32f, (float) FULL_RATE_DIST, 0f, System.currentTimeMillis()));
+    }
+
+    static void removeAmbient(BlockPos key) {
+        STATES.remove(key);
+    }
 
     public static void receive(ElectricArcStatePacket pkt) {
         if (Math.abs(pkt.posX()) > 5_000_000 || Math.abs(pkt.posZ()) > 5_000_000) return;
@@ -181,11 +195,13 @@ public final class ElectricArcRenderer {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
-        if (STATES.isEmpty()) return;
+        SuperconductorField.publish(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        boolean beams = CoilBeamEffects.hasBeams();
+        if (STATES.isEmpty() && !beams) return;
 
         long now = System.currentTimeMillis();
         STATES.entrySet().removeIf(e -> now - e.getValue().ms() > TTL_MS);
-        if (STATES.isEmpty()) return;
+        if (STATES.isEmpty() && !beams) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -202,6 +218,12 @@ public final class ElectricArcRenderer {
 
         for (Map.Entry<BlockPos, ArcState> entry : STATES.entrySet()) {
             renderBlock(ps, vc, entry.getKey(), entry.getValue(), gameTime);
+        }
+        if (beams) {
+            float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            List<float[]> beamSegs = new ArrayList<>(256);
+            CoilBeamEffects.buildBeams(beamSegs, partialTick, gameTime);
+            drawSegments(ps, vc, beamSegs);
         }
 
         buf.endBatch(RenderType.lines());
@@ -228,6 +250,11 @@ public final class ElectricArcRenderer {
                     state.nearestSurfaceDist(), state.ringRadius());
         }
 
+        drawSegments(ps, vc, segs);
+    }
+
+    /** Emits line segments {x0,y0,z0, x1,y1,z1, r,g,b,a} in world space (pose already camera-relative). */
+    private static void drawSegments(PoseStack ps, VertexConsumer vc, List<float[]> segs) {
         Matrix4f mat = ps.last().pose();
         PoseStack.Pose pose = ps.last();
 
@@ -239,6 +266,51 @@ public final class ElectricArcRenderer {
             vc.addVertex(mat, s[0],s[1],s[2]).setColor(s[6],s[7],s[8],s[9]).setNormal(pose,nx,ny,nz);
             vc.addVertex(mat, s[3],s[4],s[5]).setColor(s[6],s[7],s[8],s[9]).setNormal(pose,nx,ny,nz);
         }
+    }
+
+    // ── Coil Weapon bolt: a jagged discharge from one point to another ───────
+
+    /**
+     * A lightning bolt from {@code from} to {@code to}: a jagged white-hot core (displaced most in the
+     * middle, pinned at both ends), a blue sheath beside it, and short fractal side branches grown with the
+     * same {@link #branch} recursion the coils use. {@code intensity} (0–1) scales alpha and branching.
+     */
+    public static void buildBolt(List<float[]> out, Vec3 from, Vec3 to, long seed, float intensity) {
+        Vec3 d = to.subtract(from);
+        double len = d.length();
+        if (len < 0.05 || len > 30.0) return;
+        Random rand = new Random(seed);
+        Vec3 dir = d.scale(1.0 / len);
+        Vec3 side1 = perp(dir, rand);
+        Vec3 side2 = dir.cross(side1).normalize();
+
+        int n = Math.max(4, (int) (len / 0.45));
+        float[] core = depthColor(5), sheath = depthColor(3);
+        Vec3 prev = from;
+        for (int i = 1; i <= n; i++) {
+            double t = (double) i / n;
+            Vec3 p = from.add(d.scale(t));
+            if (i < n) {
+                double jag = Math.sin(Math.PI * t) * Math.min(0.45, 0.08 + len * 0.05);
+                p = p.add(side1.scale((rand.nextDouble() - 0.5) * 2 * jag))
+                     .add(side2.scale((rand.nextDouble() - 0.5) * 2 * jag));
+            }
+            out.add(seg(prev, p, core, intensity));
+            Vec3 o = side1.scale(0.03).add(side2.scale(0.02));
+            out.add(seg(prev.add(o), p.add(o), sheath, 0.65f * intensity));
+
+            if (i < n && rand.nextFloat() < 0.32f * intensity) {
+                Vec3 bp = perp(dir, rand).scale(rand.nextBoolean() ? 1 : -1).add(dir.scale(0.4)).normalize();
+                branch(out, p.x, p.y, p.z, bp.x, bp.y, bp.z,
+                        0.35 + rand.nextDouble() * 0.9, 3, 0.75f * intensity, rand, rand.nextBoolean());
+            }
+            prev = p;
+        }
+    }
+
+    private static float[] seg(Vec3 a, Vec3 b, float[] col, float alpha) {
+        return new float[]{(float) a.x, (float) a.y, (float) a.z,
+                           (float) b.x, (float) b.y, (float) b.z, col[0], col[1], col[2], alpha};
     }
 
     // ── Proximity gate (uses pre-computed distance, no raycasts) ─────────────

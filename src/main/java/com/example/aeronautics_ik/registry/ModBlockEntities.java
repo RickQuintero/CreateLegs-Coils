@@ -6,6 +6,7 @@ import com.example.aeronautics_ik.blockentity.BrainControllerBlockEntity;
 import com.example.aeronautics_ik.blockentity.ElectroLiftCoilBlockEntity;
 import com.example.aeronautics_ik.blockentity.GaitClockBlockEntity;
 import com.example.aeronautics_ik.blockentity.HeavyElectroLiftBlockEntity;
+import com.example.aeronautics_ik.blockentity.HumanoidBrainControllerBlockEntity;
 import com.example.aeronautics_ik.blockentity.SuperconductorBlockEntity;
 import com.example.aeronautics_ik.blockentity.VelocityInterfaceBlockEntity;
 import net.minecraft.core.registries.Registries;
@@ -22,6 +23,12 @@ public final class ModBlockEntities {
             BRAIN_CONTROLLER = BLOCK_ENTITIES.register("brain_controller", () ->
                     BlockEntityType.Builder
                             .of(BrainControllerBlockEntity::new, ModBlocks.BRAIN_CONTROLLER.get())
+                            .build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HumanoidBrainControllerBlockEntity>>
+            HUMANOID_BRAIN_CONTROLLER = BLOCK_ENTITIES.register("humanoid_brain_controller", () ->
+                    BlockEntityType.Builder
+                            .of(HumanoidBrainControllerBlockEntity::new, ModBlocks.HUMANOID_BRAIN_CONTROLLER.get())
                             .build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SuperconductorBlockEntity>>

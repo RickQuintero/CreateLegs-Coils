@@ -1,8 +1,10 @@
 {
-  "parent": "aeronautics_ik:block/gait_clock",
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:solid",
+  "model": "aeronautics_ik:models/block/gait_clock.obj",
+  "flip_v": false,
   "textures": {
-    "board":    "aeronautics_ik:block/gait_clock_top_active",
-    "side":     "aeronautics_ik:block/gait_clock_side_active",
-    "particle": "aeronautics_ik:block/gait_clock_side_active"
+    "sheet": "aeronautics_ik:block/gait_clock_active",
+    "particle": "aeronautics_ik:block/gait_clock_active"
   }
 }

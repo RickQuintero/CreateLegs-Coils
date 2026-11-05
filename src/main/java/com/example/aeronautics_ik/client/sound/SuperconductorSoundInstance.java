@@ -55,6 +55,7 @@ public class SuperconductorSoundInstance extends AbstractTickableSoundInstance {
     private float targetVol   = VOL_IDLE;
     /** Lerped base volume before distance scaling is applied. */
     private float baseVolume  = 0.0f;
+    private float loudness    = 1.0f;
 
     @Override public boolean isStopped() { return isStopped; }
 
@@ -80,7 +81,21 @@ public class SuperconductorSoundInstance extends AbstractTickableSoundInstance {
 
     public BlockPos getKey() { return key; }
 
+    /** Volume multiplier (one hum stands for a whole ship's Superconductors: louder with more of them). */
+    public void setLoudness(float loudness) {
+        this.loudness = loudness;
+    }
+
     public void update(Vec3 pos) {
+        update(pos, lastPos == null ? 0f : (float) pos.distanceTo(lastPos));
+    }
+
+    /**
+     * @param pos   where the hum is now
+     * @param moved how far the ship moved since the last update (sets the pitch); separate from {@code pos}, which can
+     *              slide along the ship as the listener walks
+     */
+    public void update(Vec3 pos, float moved) {
         staleTicks = 0;
         updatesSinceLastTick++;  // if tick() is running this resets to 0 between calls
 
@@ -89,9 +104,8 @@ public class SuperconductorSoundInstance extends AbstractTickableSoundInstance {
         this.z = pos.z;
 
         if (lastPos != null) {
-            float delta = (float) pos.distanceTo(lastPos);
-            float lerp  = (delta > smoothSpeed) ? SPEED_LERP_UP : SPEED_LERP_DOWN;
-            smoothSpeed += (delta - smoothSpeed) * lerp;
+            float lerp  = (moved > smoothSpeed) ? SPEED_LERP_UP : SPEED_LERP_DOWN;
+            smoothSpeed += (moved - smoothSpeed) * lerp;
         }
         lastPos = pos;
 
@@ -123,7 +137,7 @@ public class SuperconductorSoundInstance extends AbstractTickableSoundInstance {
                     (player.getZ() - z) * (player.getZ() - z));
             falloff = Math.max(0f, 1f - (float) (dist / FALLOFF_RADIUS));
         }
-        this.volume = baseVolume * falloff;
+        this.volume = baseVolume * falloff * loudness;
 
         this.pitch += (targetPitch - this.pitch) * PITCH_LERP;
     }

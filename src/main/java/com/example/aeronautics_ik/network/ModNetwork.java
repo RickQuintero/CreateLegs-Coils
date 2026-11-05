@@ -8,9 +8,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 /**
  * Registers all custom network payloads on the mod event bus.
  *
- * Both payloads are S2C only:
- *   AxisRotationSyncPacket — one per active P_Axis, sent each tick by the brain.
- *   LinkUpdatePacket       — sent whenever the brain's link list changes.
+ * Registers every payload: S2C visuals (legs, arcs, beams, velocity) and the config GUI round trips.
  */
 public final class ModNetwork {
 
@@ -23,50 +21,27 @@ public final class ModNetwork {
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         // "1" is the protocol version; bump when packet formats change.
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("5");   // 5: shared leg config (width, foot), humanoid legs
 
+        // Walking ships: feet and debug picture, every tick
         registrar.playToClient(
-                AxisRotationSyncPacket.TYPE,
-                AxisRotationSyncPacket.CODEC,
-                AxisRotationSyncPacket::handle);
+                LegSyncPacket.TYPE,
+                LegSyncPacket.CODEC,
+                LegSyncPacket::handle);
 
+        // Leg controller screens (Brain Controller, Humanoid Brain Controller)
         registrar.playToClient(
-                LinkUpdatePacket.TYPE,
-                LinkUpdatePacket.CODEC,
-                LinkUpdatePacket::handle);
-
-        // Config GUI packets
-        registrar.playToClient(
-                OpenBrainConfigPacket.TYPE,
-                OpenBrainConfigPacket.CODEC,
-                OpenBrainConfigPacket::handle);
+                OpenLegConfigPacket.TYPE,
+                OpenLegConfigPacket.CODEC,
+                OpenLegConfigPacket::handle);
 
         registrar.playToServer(
-                BrainConfigUpdatePacket.TYPE,
-                BrainConfigUpdatePacket.CODEC,
-                BrainConfigUpdatePacket::handle);
+                LegConfigUpdatePacket.TYPE,
+                LegConfigUpdatePacket.CODEC,
+                LegConfigUpdatePacket::handle);
 
-        // Probe Mover packets
-        registrar.playToServer(
-                SetProbeOverridePacket.TYPE,
-                SetProbeOverridePacket.CODEC,
-                SetProbeOverridePacket::handle);
 
-        registrar.playToClient(
-                BrainVisualPacket.TYPE,
-                BrainVisualPacket.CODEC,
-                BrainVisualPacket::handle);
 
-        // GaitClock config GUI packets
-        registrar.playToClient(
-                OpenGaitClockConfigPacket.TYPE,
-                OpenGaitClockConfigPacket.CODEC,
-                OpenGaitClockConfigPacket::handle);
-
-        registrar.playToServer(
-                GaitClockConfigUpdatePacket.TYPE,
-                GaitClockConfigUpdatePacket.CODEC,
-                GaitClockConfigUpdatePacket::handle);
 
         // ElectroLiftCoil config GUI packets
         registrar.playToClient(
@@ -84,6 +59,12 @@ public final class ModNetwork {
                 ElectricArcStatePacket.TYPE,
                 ElectricArcStatePacket.CODEC,
                 ElectricArcStatePacket::handle);
+
+        // Coil Weapon — who is firing at whom (bolts are drawn client-side)
+        registrar.playToClient(
+                CoilBeamPacket.TYPE,
+                CoilBeamPacket.CODEC,
+                CoilBeamPacket::handle);
 
         // Velocity Interface — live sub-level velocity display
         registrar.playToClient(

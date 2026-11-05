@@ -15,3 +15,7 @@ sable-api/
 .vscode/
 .claude/
 *.log
+
+# Render benchmark (gradlew runBench)
+run-bench/
+run-bench-console.log

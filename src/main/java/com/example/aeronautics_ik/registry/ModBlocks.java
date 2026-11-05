@@ -6,6 +6,7 @@ import com.example.aeronautics_ik.block.BrainControllerBlock;
 import com.example.aeronautics_ik.block.ElectroLiftCoilBlock;
 import com.example.aeronautics_ik.block.GaitClockBlock;
 import com.example.aeronautics_ik.block.HeavyElectroLiftBlock;
+import com.example.aeronautics_ik.block.HumanoidBrainControllerBlock;
 import com.example.aeronautics_ik.block.SuperconductorBlock;
 import com.example.aeronautics_ik.block.VelocityInterfaceBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -24,13 +25,19 @@ public final class ModBlocks {
                             .requiresCorrectToolForDrops()
                             .noOcclusion()));
 
+    public static final DeferredBlock<HumanoidBrainControllerBlock> HUMANOID_BRAIN_CONTROLLER =
+            BLOCKS.register("humanoid_brain_controller", () ->
+                    new HumanoidBrainControllerBlock(BlockBehaviour.Properties.of()
+                            .strength(3.0f)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()));
+
     public static final DeferredBlock<SuperconductorBlock> SUPERCONDUCTOR =
             BLOCKS.register("superconductor", () ->
                     new SuperconductorBlock(BlockBehaviour.Properties.of()
                             .strength(2.5f)
                             .requiresCorrectToolForDrops()
-                            .lightLevel(s -> 8)
-                            .noOcclusion()));   // non-full-cube model: don't cull neighbor faces
+                            .lightLevel(s -> 8)));   // a full, opaque cube: faces against neighbours are culled
 
     public static final DeferredBlock<GaitClockBlock> GAIT_CLOCK =
             BLOCKS.register("gait_clock", () ->

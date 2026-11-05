@@ -40,6 +40,7 @@ public class HeavyElectroLiftRenderer
     public void render(HeavyElectroLiftBlockEntity be, float partialTick,
                        PoseStack ps, MultiBufferSource buf,
                        int packedLight, int packedOverlay) {
+        if (RenderGuards.stale(be)) return;   // a stale reference: the block is gone
         Minecraft mc = Minecraft.getInstance();
         Direction facing = be.getBlockState().getValue(BlockStateProperties.FACING);
 
@@ -161,6 +162,11 @@ public class HeavyElectroLiftRenderer
         ps.translate(0, -0.5, 0);  // Y only
     }
 
-    @Override public boolean shouldRenderOffScreen(HeavyElectroLiftBlockEntity be) { return true; }
+    // Not shouldRenderOffScreen: Sable can leave off-screen block entities of ships in a stale list when it
+    // rebuilds a ship's render data, which drew ghosts of broken blocks.
+    /** The machine spans 3×3 blocks around its own. */
+    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(HeavyElectroLiftBlockEntity be) {
+        return new net.minecraft.world.phys.AABB(be.getBlockPos()).inflate(1.5);
+    }
     @Override public int getViewDistance() { return 64; }
 }

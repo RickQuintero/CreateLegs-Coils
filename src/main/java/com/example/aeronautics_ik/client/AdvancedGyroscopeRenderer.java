@@ -4,6 +4,7 @@ import com.example.aeronautics_ik.AeronauticsIK;
 import com.example.aeronautics_ik.block.AdvancedGyroscopeBlock;
 import com.example.aeronautics_ik.blockentity.AdvancedGyroscopeBlockEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -15,83 +16,104 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
+import java.util.List;
+
 /**
- * Two-pass OBJ renderer for the Advanced Gyroscope.
- *
- * Pass 1: outer shell (advanced_gyroscope.obj) — static, facing-rotated, world lighting.
- *         The blockstate is intentionally empty; the BER owns all rendering.
- * Pass 2: central rotor (advanced_gyroscope_glow.obj) — spins on world Y at 30 deg/s,
- *         FULL_BRIGHT emissive, only when POWERED=true.
- *
- * Both OBJs are centred at X=0, Z=0, Y=[0,1] — same pivot convention as Superconductor.
- * The rotor stays world-aligned (no facing rotation), identical to the old inner cube.
+ * The Advanced Gyroscope, drawn in four parts (meshes from tools/gen_machine_models.py, centred on X = Z = 0 with
+ * Y in [0, 1], all sharing one pivot at the gimbal centre):
+ * <ul>
+ *   <li>frame: base and the two pylons, turned to the block's facing;</li>
+ *   <li>outer gimbal ring, on the pylons' pivot (its X axis);</li>
+ *   <li>inner gimbal ring, inside it on the perpendicular pivot (Z);</li>
+ *   <li>rotor: a flywheel with a white-hot core, spinning on Y.</li>
+ * </ul>
+ * Powered, the gimbals tumble slowly and the rotor spins fast and glows at full brightness; unpowered, everything
+ * rests square and the core is dim. The blockstate model is empty: this renderer owns the look.
  */
-public class AdvancedGyroscopeRenderer
-        implements BlockEntityRenderer<AdvancedGyroscopeBlockEntity> {
+public class AdvancedGyroscopeRenderer implements BlockEntityRenderer<AdvancedGyroscopeBlockEntity> {
 
     private static final int FULL_BRIGHT = 15 << 20 | 15 << 4;
-    private static final float DEG_PER_TICK = 1.5f;
+    /** Gimbal centre height, as in the meshes (8.4 px). */
+    private static final float PIVOT_Y = 8.4f / 16f;
+    private static final float OUTER_DEG_PER_TICK = 0.9f;
+    private static final float INNER_DEG_PER_TICK = 1.6f;
+    private static final float ROTOR_DEG_PER_TICK = 14f;
 
-    private static final ModelResourceLocation SHELL_MODEL = new ModelResourceLocation(
-            ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/advanced_gyroscope"), "standalone");
-    private static final ModelResourceLocation GLOW_MODEL = new ModelResourceLocation(
-            ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/advanced_gyroscope_glow"), "standalone");
+    public static final ModelResourceLocation FRAME = model("advanced_gyroscope_frame");
+    public static final ModelResourceLocation OUTER = model("advanced_gyroscope_outer");
+    public static final ModelResourceLocation INNER = model("advanced_gyroscope_inner");
+    public static final ModelResourceLocation CORE = model("advanced_gyroscope_core");
+    public static final ModelResourceLocation CORE_ACTIVE = model("advanced_gyroscope_core_active");
+    public static final List<ModelResourceLocation> MODELS = List.of(FRAME, OUTER, INNER, CORE, CORE_ACTIVE);
+
+    private static ModelResourceLocation model(String name) {
+        return new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/" + name), "standalone");
+    }
 
     public AdvancedGyroscopeRenderer(BlockEntityRendererProvider.Context ctx) {}
 
     @Override
-    public void render(AdvancedGyroscopeBlockEntity be, float partialTick,
-                       PoseStack ps, MultiBufferSource buf,
+    public void render(AdvancedGyroscopeBlockEntity be, float partialTick, PoseStack ps, MultiBufferSource buf,
                        int packedLight, int packedOverlay) {
+        if (RenderGuards.stale(be)) return;   // a stale reference: the block is gone
         Minecraft mc = Minecraft.getInstance();
-        boolean powered = be.getBlockState().getValue(AdvancedGyroscopeBlock.POWERED);
-        Direction facing = be.getBlockState().getValue(BlockStateProperties.FACING);
+        BlockState state = be.getBlockState();
+        boolean powered = state.getValue(AdvancedGyroscopeBlock.POWERED);
+        Direction facing = state.getValue(BlockStateProperties.FACING);
+        float t = mc.level == null ? 0 : mc.level.getGameTime() + partialTick;
+        VertexConsumer vc = buf.getBuffer(RenderType.solid());
 
-        // Pass 1: outer shell — static, facing-rotated, always visible, world lighting.
-        BakedModel shellModel = mc.getModelManager().getModel(SHELL_MODEL);
         ps.pushPose();
-        applyFacingRotation(ps, facing, 1.002f);
-        mc.getBlockRenderer().getModelRenderer().renderModel(
-                ps.last(), buf.getBuffer(RenderType.solid()), be.getBlockState(), shellModel,
-                1f, 1f, 1f, packedLight, OverlayTexture.NO_OVERLAY);
-        ps.popPose();
+        applyFacingRotation(ps, facing);
+        draw(mc, ps, vc, state, FRAME, packedLight);
 
-        // Pass 2: spinning rotor — only when powered, world-Y spin, FULL_BRIGHT.
-        if (!powered || mc.level == null) return;
+        // Outer gimbal on X, through the pivot.
+        ps.translate(0, PIVOT_Y, 0);
+        if (powered) ps.mulPose(Axis.XP.rotationDegrees(t * OUTER_DEG_PER_TICK % 360f));
+        ps.translate(0, -PIVOT_Y, 0);
+        draw(mc, ps, vc, state, OUTER, packedLight);
 
-        float angle = ((float) mc.level.getGameTime() + partialTick) * DEG_PER_TICK % 360f;
+        // Inner gimbal on Z, inside the outer one.
+        ps.translate(0, PIVOT_Y, 0);
+        if (powered) ps.mulPose(Axis.ZP.rotationDegrees(t * INNER_DEG_PER_TICK % 360f));
+        ps.translate(0, -PIVOT_Y, 0);
+        draw(mc, ps, vc, state, INNER, packedLight);
 
-        BakedModel glowModel = mc.getModelManager().getModel(GLOW_MODEL);
-        ps.pushPose();
-        ps.translate(0.5, 0.5, 0.5);               // pivot to block centre
-        ps.mulPose(Axis.YP.rotationDegrees(angle)); // world-Y spin — stays level regardless of facing
-        ps.translate(0, -0.5, 0);                   // restore so OBJ Y[0,1] fills block height
-        mc.getBlockRenderer().getModelRenderer().renderModel(
-                ps.last(), buf.getBuffer(RenderType.solid()), be.getBlockState(), glowModel,
-                1f, 1f, 1f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        // Rotor on Y.
+        ps.translate(0, PIVOT_Y, 0);
+        if (powered) ps.mulPose(Axis.YP.rotationDegrees(t * ROTOR_DEG_PER_TICK % 360f));
+        ps.translate(0, -PIVOT_Y, 0);
+        draw(mc, ps, vc, state, powered ? CORE_ACTIVE : CORE, powered ? FULL_BRIGHT : packedLight);
         ps.popPose();
     }
 
-    /** Same pivot/rotation convention as SuperconductorRenderer — meshes centred at X=0, Z=0, Y=[0,1]. */
-    private static void applyFacingRotation(PoseStack ps, Direction facing, float scale) {
+    private static void draw(Minecraft mc, PoseStack ps, VertexConsumer vc, BlockState state, ModelResourceLocation id, int light) {
+        BakedModel model = mc.getModelManager().getModel(id);
+        mc.getBlockRenderer().getModelRenderer().renderModel(ps.last(), vc, state, model, 1f, 1f, 1f, light, OverlayTexture.NO_OVERLAY);
+    }
+
+    /** Meshes are centred at X = Z = 0 with Y in [0, 1]: stand them on the face the block was placed against. */
+    private static void applyFacingRotation(PoseStack ps, Direction facing) {
         int xRot = 0, yRot = 0;
         switch (facing) {
-            case DOWN  -> xRot = 180;
+            case DOWN -> xRot = 180;
             case NORTH -> xRot = -90;
             case SOUTH -> { xRot = -90; yRot = 180; }
-            case WEST  -> { xRot = -90; yRot = -90; }
-            case EAST  -> { xRot = -90; yRot = 90;  }
-            default    -> { }
+            case WEST -> { xRot = -90; yRot = -90; }
+            case EAST -> { xRot = -90; yRot = 90; }
+            default -> { }
         }
         ps.translate(0.5, 0.5, 0.5);
-        ps.scale(scale, scale, scale);
         if (yRot != 0) ps.mulPose(Axis.YP.rotationDegrees(yRot));
         if (xRot != 0) ps.mulPose(Axis.XP.rotationDegrees(xRot));
         ps.translate(0, -0.5, 0);
     }
 
-    @Override public boolean shouldRenderOffScreen(AdvancedGyroscopeBlockEntity be) { return true; }
+    // Not shouldRenderOffScreen: Sable can leave off-screen block entities of ships in a stale list when it
+    // rebuilds a ship's render data, which drew ghosts of broken gyroscopes.
+
     @Override public int getViewDistance() { return 64; }
 }
