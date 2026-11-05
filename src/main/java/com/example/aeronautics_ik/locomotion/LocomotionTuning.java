@@ -24,7 +24,7 @@ public final class LocomotionTuning {
     public static final double DEFAULT_LEG_LENGTH = 4.0;
     /** Lengths a leg can be set to by hand (blocks). */
     public static final double MIN_LEG_LENGTH = 1.0;
-    public static final double MAX_LEG_LENGTH = 32.0;
+    public static final double MAX_LEG_LENGTH = 64.0;
     /** Range an Auto (measured) length is kept in, as before longer legs could be set by hand. */
     public static final double AUTO_MIN_LEG_LENGTH = 1.5;
     public static final double AUTO_MAX_LEG_LENGTH = 16.0;
@@ -36,6 +36,18 @@ public final class LocomotionTuning {
      * MAX_REACH × COMFORT_REACH (0.82) so the foot under the hip is a comfortable foothold.
      */
     public static final double HUMANOID_STAND_HEIGHT = 0.75;
+    // -- Leg power --
+
+    /** Leg Power range (multiples of MAX_LEG_LOAD). 1 is how legs always were. */
+    public static final double MIN_LEG_POWER = 0.25;
+    public static final double MAX_LEG_POWER = 10.0;
+    /**
+     * The required-power readout is each leg's need averaged over about this long (seconds), counting zero while it
+     * is lifted: what it carries over its steps, not the brief peaks when few feet are down (a short cap costs
+     * nothing visible; a sustained one makes the ship sag).
+     */
+    public static final double REQUIRED_POWER_SECONDS = 1.0;
+
     /** Feet rest straight under the hips, not out to the side. */
     public static final double HUMANOID_HOME_RADIUS = 0.0;
     /**

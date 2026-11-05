@@ -87,6 +87,43 @@ public final class RenderBenchmark {
             planLegs();
             return;
         }
+        if (SUITE.equals("lopsided")) {
+            // A castle with a solid netherite tower over one side: power 1, then the readout's power on the
+            // overloaded legs only; the screen opened on one of them; foot light sampled old and new way.
+            Setup build = l -> {
+                for (int dx = 0; dx <= 4; dx++)
+                    for (int dy = 1; dy <= 20; dy++)
+                        for (int dz = 3; dz <= 17; dz++) put(l, new BlockPos(56 + dx, -45 + dy, dz), Blocks.NETHERITE_BLOCK.defaultBlockState());
+                castle(l, 40, -45, 0, 21, 22, 24, 32, 8, false, false);
+            };
+            STEPS.add(new Step("lopsided: castle, tower on the east side, all legs at power 1", 2, build, "50 -38 -40 0 10", "noon"));
+            STEPS.add(new Step("lopsided: every leg at power 0.25 (too weak)", 2, l -> setAllPower(1), "50 -38 -40 0 10", "noon"));
+            STEPS.add(new Step("lopsided: readout's power on overloaded legs only", 2, RenderBenchmark::applySuggestedPower, "50 -38 -40 0 10", "noon"));
+            STEPS.add(new Step("lopsided: powered, standing", 2, l -> {}, "50 -38 -40 0 10", "noon"));
+            STEPS.add(new Step("lopsided: screen of an overloaded leg", 2, l -> {}, "50 -38 -40 0 10", "noon"));
+            return;
+        }
+        if (SUITE.equals("extreme")) {
+            // Far heavier and wider than its legs are long: 25 x 25, 18 tall, a solid 11x7x11 netherite core.
+            Setup build = l -> {
+                for (int dx = -5; dx <= 5; dx++)
+                    for (int dy = 1; dy <= 7; dy++)
+                        for (int dz = -5; dz <= 5; dz++) put(l, new BlockPos(42 + dx, -43 + dy, 12 + dz), Blocks.NETHERITE_BLOCK.defaultBlockState());
+                castle(l, 30, -43, 0, 25, 18, 32, 32, 8, true);
+            };
+            STEPS.add(new Step("extreme: castle 25x25x18, netherite core, 8 legs x 32 at 32 px", 2, build, "42 -30 -55 0 10", "noon"));
+            for (int i = 1; i <= 3; i++) STEPS.add(new Step("extreme: walking (" + i + ")", 2, l -> {}, "42 -30 -55 0 10", "noon"));
+            return;
+        }
+        if (SUITE.equals("heavy")) {
+            // A medium house, then a heavy castle, each walking forward; logs say what holds them back.
+            STEPS.add(new Step("heavy: medium house (9x9 stone, 4 legs x 12)", 2, l -> castle(l, -40, -53, 0, 9, 6, 12, 0, 4, false), "-35 -48 -30 0 12", "noon"));
+            STEPS.add(new Step("heavy: medium house walking", 2, l -> {}, "-35 -48 -30 0 12", "noon"));
+            STEPS.add(new Step("heavy: castle (15x15, netherite floor, 8 legs x 24 at 32 px)", 2, l -> castle(l, 30, -47, 0, 15, 10, 24, 32, 8, true), "37 -40 -45 0 12", "noon"));
+            STEPS.add(new Step("heavy: castle walking (1)", 2, l -> {}, "37 -40 -45 0 12", "noon"));
+            STEPS.add(new Step("heavy: castle walking (2)", 2, l -> {}, "37 -40 -45 0 12", "noon"));
+            return;
+        }
         if (SUITE.equals("sit")) {
             // Two real ships with a Locomotion Core powered from below (sit), then released, then powered again.
             String cam = "0 -55 -18 0 6";
@@ -224,6 +261,56 @@ public final class RenderBenchmark {
         }
     }
 
+    /** Every leg whose readout says it needs more than its power gets about 1.2x what it needs (like the screen says). */
+    private static void applySuggestedPower(ServerLevel l) {
+        for (var e : com.example.aeronautics_ik.locomotion.sable.ShipWalker.all().entrySet()) {
+            var loco = e.getValue().locomotion();
+            for (var leg : loco.legs()) {
+                double need = loco.requiredPower().getOrDefault(leg.key, 0.0);
+                if (need > leg.spec.power() && l.getBlockEntity((BlockPos) leg.key) instanceof LegController c) {
+                    int quarters = (int) Math.ceil(need * 1.2 * 4);
+                    c.configure(c.legConfig().withPower(quarters));
+                    log(String.format(Locale.ROOT, "power: leg %s needed %.2fx, set %.2fx", leg.key, need, quarters / 4.0));
+                    shownLeg = (BlockPos) leg.key;
+                }
+            }
+        }
+    }
+
+    private static BlockPos shownLeg;
+
+    /** Every leg of every walking ship to this power (quarters). */
+    private static void setAllPower(int quarters) {
+        ServerLevel l = Minecraft.getInstance().getSingleplayerServer().overworld();
+        for (var e : com.example.aeronautics_ik.locomotion.sable.ShipWalker.all().entrySet())
+            for (var leg : e.getValue().locomotion().legs())
+                if (l.getBlockEntity((BlockPos) leg.key) instanceof LegController c) c.configure(c.legConfig().withPower(quarters));
+        log("power: every leg set to " + quarters / 4.0 + "x");
+    }
+
+    /** Heavy suite: each walking ship's mass, height, motion, balance and how its weight splits over the legs. */
+    private static void logLoads() {
+        for (var e : com.example.aeronautics_ik.locomotion.sable.ShipWalker.all().entrySet()) {
+            var state = com.example.aeronautics_ik.locomotion.sable.SableShip.lastTick(e.getKey());
+            if (state == null) continue;
+            var loco = e.getValue().locomotion();
+            org.joml.Vector3d up = state.up();
+            double tilt = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, up.dot(state.shipUp())))));
+            double weight = loco.weight(), sum = 0, max = 0;
+            int supporting = 0;
+            for (double v : loco.loads().values()) { sum += v; max = Math.max(max, v); supporting++; }
+            double speed = Math.hypot(state.velocity.x, state.velocity.z);
+            StringBuilder legs = new StringBuilder();
+            for (var leg : loco.legs()) legs.append(String.format(Locale.ROOT, " %.2f/%.2f", loco.requiredPower().getOrDefault(leg.key, 0.0), leg.spec.power()));
+            log(String.format(Locale.ROOT, "  legs need/power:%s", legs));
+            log(String.format(Locale.ROOT,
+                    "load ship x=%.0f mass=%.0f hull=%.2f tilt=%.1f speed=%.2f strain=%.2f pace=%.2f legs=%d supporting=%d sum/weight=%.2f maxLeg/weight=%.2f I=(%.0f %.0f %.0f)",
+                    state.com.x, state.mass, e.getKey().boundingBox().minY() + 60, tilt, speed, loco.strain(), loco.pace(),
+                    loco.legs().size(), supporting, weight > 0 ? sum / weight : 0, weight > 0 ? max / weight : 0,
+                    state.inertia.m00(), state.inertia.m11(), state.inertia.m22()));
+        }
+    }
+
     private static void put(ServerLevel l, BlockPos p, BlockState s) {
         l.setBlock(p, s, Block.UPDATE_CLIENTS);
         PLACED.add(p.immutable());
@@ -246,6 +333,51 @@ public final class RenderBenchmark {
         }
         for (int s = -1; s <= 1; s++)
             for (int dy = 1; dy <= 4; dy++) put(l, new BlockPos(x, y + dy, z).relative(side, s), Blocks.IRON_BLOCK.defaultBlockState());
+    }
+
+    /**
+     * A hollow building on legs: floor (netherite if {@code heavy}, else stone), stone-brick walls and roof, an oak
+     * mid floor; {@code legs} Brain Controllers in the floor's edge facing out; two gyroscopes (upright + heading)
+     * and a Locomotion Core walking it south, all on the roof. Assembled into a ship.
+     */
+    private static void castle(ServerLevel l, int x0, int y, int z0, int size, int height, int legLen, int widthPx, int legs, boolean heavy) {
+        castle(l, x0, y, z0, size, height, legLen, widthPx, legs, heavy, true);
+    }
+
+    private static void castle(ServerLevel l, int x0, int y, int z0, int size, int height, int legLen, int widthPx, int legs, boolean heavy, boolean walk) {
+        BlockState floor = (heavy ? Blocks.NETHERITE_BLOCK : Blocks.STONE).defaultBlockState();
+        BlockState wall = Blocks.STONE_BRICKS.defaultBlockState();
+        int top = y + height;
+        for (int dx = 0; dx < size; dx++)
+            for (int dz = 0; dz < size; dz++) {
+                put(l, new BlockPos(x0 + dx, y, z0 + dz), floor);
+                put(l, new BlockPos(x0 + dx, top, z0 + dz), wall);
+                if (dx > 0 && dz > 0 && dx < size - 1 && dz < size - 1) put(l, new BlockPos(x0 + dx, y + height / 2, z0 + dz), Blocks.OAK_PLANKS.defaultBlockState());
+                if (dx == 0 || dz == 0 || dx == size - 1 || dz == size - 1)
+                    for (int h = 1; h < height; h++) put(l, new BlockPos(x0 + dx, y + h, z0 + dz), wall);
+            }
+        LegConfig cfg = new LegConfig(legLen, 4, widthPx, 0, FootType.CLAW);
+        BlockState brain = ModBlocks.BRAIN_CONTROLLER.get().defaultBlockState();
+        int c = size / 2, off = legs > 4 ? size / 4 : 0;
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            for (int k = (legs > 4 ? -1 : 0); k <= (legs > 4 ? 1 : 0); k += 2) {
+                int o = c + k * off;
+                leg(l, new BlockPos(x0 + (s2 < 0 ? 0 : size - 1), y, z0 + o), brain.setValue(BrainControllerBlock.FACING, s2 < 0 ? Direction.WEST : Direction.EAST), cfg);
+                leg(l, new BlockPos(x0 + o, y, z0 + (s2 < 0 ? 0 : size - 1)), brain.setValue(BrainControllerBlock.FACING, s2 < 0 ? Direction.NORTH : Direction.SOUTH), cfg);
+            }
+        }
+        // Roof: gyros either side of their redstone block; the core walks south, powered from above.
+        BlockPos gyroPower = new BlockPos(x0 + c, top + 1, z0 + c - 2);
+        put(l, gyroPower, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            BlockPos g = gyroPower.offset(s2, 0, 0);
+            put(l, g, ModBlocks.ADVANCED_GYROSCOPE.get().defaultBlockState().setValue(com.example.aeronautics_ik.block.AdvancedGyroscopeBlock.POWERED, true));
+            if (l.getBlockEntity(g) instanceof com.example.aeronautics_ik.blockentity.AdvancedGyroscopeBlockEntity be) be.setConfig(s2 < 0 ? 0 : 1, 1.0f);
+        }
+        put(l, new BlockPos(x0 + c, top + 1, z0 + c + 2), ModBlocks.GAIT_CLOCK.get().defaultBlockState().setValue(GaitClockBlock.FACING, Direction.NORTH));
+        if (walk) put(l, new BlockPos(x0 + c, top + 2, z0 + c + 2), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        PLACED.clear();
+        command(l.getServer(), String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d", x0, y, z0, x0 + size - 1, top + 2, z0 + size - 1));
     }
 
     /** A 5 x 5 iron platform on four Brain Controllers (one per side, legs 5), a Locomotion Core on a redstone block. */
@@ -388,6 +520,7 @@ public final class RenderBenchmark {
         if (step >= STEPS.size()) return;
         timer++;
         if (timer > 2 && mc.player != null) pinCamera(mc, STEPS.get(step).camera);   // the real mouse can't turn it
+        if ((SUITE.equals("heavy") || SUITE.equals("extreme") || SUITE.equals("lopsided")) && timer % 20 == 0) server.execute(RenderBenchmark::logLoads);
         if ((SUITE.equals("legs") || SUITE.equals("shadows") || SUITE.equals("sit"))
                 && (STEPS.get(step).name.contains("ship") || !SUITE.equals("legs")) && (timer % (SUITE.equals("sit") ? 10 : 20) == 0 || (SUITE.equals("shadows") && step == 0 && timer < 60 && timer % 2 == 0))) {
             int t = timer;
@@ -404,6 +537,12 @@ public final class RenderBenchmark {
             };
             server.execute(placeIt);
             log("step " + (step + 1) + "/" + STEPS.size() + ": " + s.name);
+        } else if (timer == SETTLE_TICKS && SUITE.equals("lopsided") && STEPS.get(step).name.contains("screen") && shownLeg != null
+                && mc.level.getBlockEntity(shownLeg) instanceof com.example.aeronautics_ik.blockentity.BrainControllerBlockEntity be) {
+            mc.setScreen(new com.example.aeronautics_ik.client.BrainControllerScreen(shownLeg, be.legConfig(), (float) be.legLength()));
+            FRAMES.clear();
+            lastFrame = 0;
+            measuring = true;
         } else if (timer == SETTLE_TICKS) {
             FRAMES.clear();
             lastFrame = 0;
@@ -468,6 +607,7 @@ public final class RenderBenchmark {
                 LAST_STEP.remove(e.getKey());
                 continue;
             }
+            sampleLight(f);
             Vec3 d = foot.subtract(last);
             double len = d.length();
             footFrames++;
@@ -476,6 +616,21 @@ public final class RenderBenchmark {
             Vec3 prev = LAST_STEP.put(e.getKey(), d);
             if (prev != null && len > 1e-4 && prev.length() > 1e-4 && d.dot(prev) < 0) footReversals++;
         }
+    }
+
+    private static int lightFrames, oldInGround, oldDark, newDark;
+
+    /** The foot's light the old way (one sample at the ankle) and the new way (open space above a solid block). */
+    private static void sampleLight(org.joml.Vector3d foot) {
+        Minecraft mc = Minecraft.getInstance();
+        BlockPos at = BlockPos.containing(foot.x, foot.y, foot.z);
+        boolean inGround = mc.level.getBlockState(at).isSolidRender(mc.level, at);
+        int old = net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, at);
+        int now = com.example.aeronautics_ik.client.LegMesh.light(mc.level, null, new org.joml.Vector3d(), foot, foot);
+        lightFrames++;
+        if (inGround) oldInGround++;
+        if (((old >> 20) & 15) < 4 && ((old >> 4) & 15) < 4) oldDark++;
+        if (((now >> 20) & 15) < 4 && ((now >> 4) & 15) < 4) newDark++;
     }
 
     private static void record(Step s) {
@@ -492,6 +647,8 @@ public final class RenderBenchmark {
                 "%-72s blocks %5d | %6.1f fps | avg %6.2f ms | p95 %6.2f ms | worst %7.2f ms | ships %d, tracked %d, arcs %d, drift %.1f",
                 s.name, s.blocks, fps, avg, p95, worst, SuperconductorField.ships(), SuperconductorField.tracked(), SuperconductorField.arcs(), drift);
         if (SUITE.equals("smooth")) {
+            line += String.format(Locale.ROOT, " | foot light samples %d: old in ground %d, old dark %d, new dark %d", lightFrames, oldInGround, oldDark, newDark);
+            lightFrames = oldInGround = oldDark = newDark = 0;
             line += String.format(Locale.ROOT, " | stepping-foot frames %d, reversals %d (%.1f%%), max jump %.3f, mean %.4f",
                     footFrames, footReversals, footFrames == 0 ? 0 : 100.0 * footReversals / footFrames, footMaxJump,
                     footFrames == 0 ? 0 : footPath / footFrames);

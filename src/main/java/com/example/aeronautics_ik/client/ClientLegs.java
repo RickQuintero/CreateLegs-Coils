@@ -43,7 +43,8 @@ public final class ClientLegs {
      */
     public record LegView(float length, @Nullable Vector3d foot, boolean stepping, boolean supporting, float need,
                           @Nullable Vector3d home, @Nullable Vector3d foothold, @Nullable LegSyncPacket.Step step,
-                          Vector3d up, double received, Vector3d correction, long time) {
+                          Vector3d up, double received, Vector3d correction, long time,
+                          float loadShare, float requiredPower, float shipMass) {
 
         /** The foot now (this frame), or null if the leg has no footing. */
         @Nullable
@@ -80,7 +81,8 @@ public final class ClientLegs {
         List<BlockPos> anchors = new java.util.ArrayList<>();
         for (LegSyncPacket.LegData d : packet.legs()) {
             LegView next = new LegView(d.length(), d.foot(), d.stepping(), d.supporting(), d.need(),
-                    d.home(), d.foothold(), d.step(), packet.up(), received, new Vector3d(), now);
+                    d.home(), d.foothold(), d.step(), packet.up(), received, new Vector3d(), now,
+                    d.loadShare(), d.requiredPower(), packet.mass());
             // Carry on from where the foot is drawn now: the difference to the new update fades out.
             LegView old = LEGS.get(d.anchor());
             Vector3d shown = old != null && now - old.time() <= 2 ? old.foot(pt) : null;

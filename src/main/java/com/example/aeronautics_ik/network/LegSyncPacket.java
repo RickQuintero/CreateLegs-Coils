@@ -21,7 +21,7 @@ import java.util.List;
  * Legs are identified by their Brain Controller's position (unique: ships live in their own plots).
  */
 public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d balancePoint, float pace, boolean driven,
-                            float strain, Vector3d up)
+                            float strain, Vector3d up, float mass)
         implements CustomPacketPayload {
 
     /**
@@ -29,7 +29,8 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
      * stepping, {@code step} is the step itself, so clients can move the foot along it smoothly between updates.
      */
     public record LegData(BlockPos anchor, float length, @Nullable Vector3d foot, boolean stepping, boolean supporting,
-                          float need, @Nullable Vector3d home, @Nullable Vector3d foothold, @Nullable Step step) {}
+                          float need, @Nullable Vector3d home, @Nullable Vector3d foothold, @Nullable Step step,
+                          float loadShare, float requiredPower) {}
 
     /**
      * A step in progress: from, to (world), progress {@code t} (0..1), how fast it advances ({@code rate}, per
@@ -56,7 +57,9 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
                 Vector3d foothold = (flags & 4) != 0 ? readVec(buf) : null;
                 float need = buf.readFloat();
                 Step step = (flags & 32) != 0 ? new Step(readVec(buf), readVec(buf), buf.readFloat(), buf.readFloat(), buf.readFloat()) : null;
-                legs.add(new LegData(anchor, length, foot, (flags & 8) != 0, (flags & 16) != 0, need, home, foothold, step));
+                float loadShare = buf.readFloat(), requiredPower = buf.readFloat();
+                legs.add(new LegData(anchor, length, foot, (flags & 8) != 0, (flags & 16) != 0, need, home, foothold, step,
+                        loadShare, requiredPower));
             }
             Vector3d com = readVec(buf);
             Vector3d balance = buf.readBoolean() ? readVec(buf) : null;
@@ -64,7 +67,8 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
             boolean driven = buf.readBoolean();
             float strain = buf.readFloat();
             Vector3d up = readVec(buf);
-            return new LegSyncPacket(legs, com, balance, pace, driven, strain, up);
+            float mass = buf.readFloat();
+            return new LegSyncPacket(legs, com, balance, pace, driven, strain, up, mass);
         }
 
         @Override
@@ -89,6 +93,8 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
                     buf.writeFloat(leg.step().rate());
                     buf.writeFloat(leg.step().height());
                 }
+                buf.writeFloat(leg.loadShare());
+                buf.writeFloat(leg.requiredPower());
             }
             writeVec(buf, p.com());
             buf.writeBoolean(p.balancePoint() != null);
@@ -97,6 +103,7 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
             buf.writeBoolean(p.driven());
             buf.writeFloat(p.strain());
             writeVec(buf, p.up());
+            buf.writeFloat(p.mass());
         }
     };
 

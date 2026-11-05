@@ -64,7 +64,9 @@ public class HumanoidBrainControllerRenderer implements BlockEntityRenderer<Huma
             Vector3d world = view.foot(partialTick);
             if (world != null) foot = pose.transformPositionInverse(world).sub(origin);
         }
+        boolean following = foot != null;
         if (foot == null) foot = new Vector3d(hip).fma(-length * LocomotionTuning.HUMANOID_STAND_HEIGHT, up);   // standing
+        foot = LegFootBlend.smooth(pos, foot, following, partialTick);   // no snap between the walking foot and rest
 
         // Knees bend forward; a foot kicked straight ahead lifts the knee up instead.
         List<Vector3d> joints = StraightIK.solve(hip, foot, be.legConfig().knees(), length, forward, up);

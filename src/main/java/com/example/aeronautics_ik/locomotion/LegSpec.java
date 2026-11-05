@@ -17,9 +17,11 @@ import org.joml.Vector3dc;
  * @param homeShare    how far out from the hip the foot rests, as a fraction of the length
  * @param standShare   hip height above the foothold while standing, as a fraction of the length
  * @param stepShare    how far the foot may drift from its spot before it steps, as a fraction of the length
+ * @param power        how much of the ship this leg may carry, as a multiple of the usual limit (1 = as always;
+ *                     see {@link LocomotionTuning#MAX_LEG_LOAD})
  */
 public record LegSpec(Vector3dc hipLocal, Vector3dc outwardLocal, double length, double homeShare, double standShare,
-                      double stepShare) {
+                      double stepShare, double power) {
 
     /** An insect leg: the Brain Controller's proportions. */
     public LegSpec(Vector3dc hipLocal, Vector3dc outwardLocal, double length) {
@@ -28,7 +30,11 @@ public record LegSpec(Vector3dc hipLocal, Vector3dc outwardLocal, double length,
 
     /** A leg with its own rest spot and stance, stepping like an insect leg. */
     public LegSpec(Vector3dc hipLocal, Vector3dc outwardLocal, double length, double homeShare, double standShare) {
-        this(hipLocal, outwardLocal, length, homeShare, standShare, LocomotionTuning.STEP_TRIGGER);
+        this(hipLocal, outwardLocal, length, homeShare, standShare, LocomotionTuning.STEP_TRIGGER, 1.0);
+    }
+
+    public LegSpec(Vector3dc hipLocal, Vector3dc outwardLocal, double length, double homeShare, double standShare, double stepShare) {
+        this(hipLocal, outwardLocal, length, homeShare, standShare, stepShare, 1.0);
     }
 
     /** A humanoid leg (Humanoid Brain Controller): foot under the hip, standing tall, stepping close. */
@@ -44,11 +50,17 @@ public record LegSpec(Vector3dc hipLocal, Vector3dc outwardLocal, double length,
         homeShare = Math.max(0, homeShare);
         standShare = Math.max(0.05, Math.min(LocomotionTuning.MAX_REACH * LocomotionTuning.COMFORT_REACH, standShare));
         stepShare = Math.max(0.05, stepShare);
+        power = Math.max(LocomotionTuning.MIN_LEG_POWER, Math.min(LocomotionTuning.MAX_LEG_POWER, power));
     }
 
     /** The same leg standing at another height (sitting lowers it). */
     public LegSpec withStandShare(double share) {
-        return new LegSpec(hipLocal, outwardLocal, length, homeShare, share, stepShare);
+        return new LegSpec(hipLocal, outwardLocal, length, homeShare, share, stepShare, power);
+    }
+
+    /** The same leg with another power (Leg Power in the controller's screen). */
+    public LegSpec withPower(double p) {
+        return new LegSpec(hipLocal, outwardLocal, length, homeShare, standShare, stepShare, p);
     }
 
     public double upper() { return length * LocomotionTuning.UPPER_SHARE; }

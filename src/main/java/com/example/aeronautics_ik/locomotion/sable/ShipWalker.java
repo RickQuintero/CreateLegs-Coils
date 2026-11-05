@@ -140,6 +140,9 @@ public final class ShipWalker {
     private void sync(ServerSubLevel ship, ShipState state) {
         List<LegSyncPacket.LegData> data = new ArrayList<>();
         Vector3d up = state.up();
+        double weight = locomotion.weight();
+        var loads = locomotion.loads();
+        var required = locomotion.requiredPower();
         for (Leg leg : locomotion.legs()) {
             Vector3d foot = leg.foot(up);
             Vector3d hip = state.pose.toWorld(leg.spec.hipLocal());
@@ -148,10 +151,12 @@ public final class ShipWalker {
                             (float) (1 / leg.stepSeconds), (float) leg.spec.stepHeight())
                     : null;
             data.add(new LegSyncPacket.LegData((BlockPos) leg.key, (float) leg.spec.length(), foot,
-                    leg.stepping, leg.supporting(hip), (float) leg.need, leg.home, leg.foothold, step));
+                    leg.stepping, leg.supporting(hip), (float) leg.need, leg.home, leg.foothold, step,
+                    weight > 0 ? (float) (loads.getOrDefault(leg.key, 0.0) / weight) : 0f,
+                    (float) (double) required.getOrDefault(leg.key, 0.0)));
         }
         LegSyncPacket packet = new LegSyncPacket(data, new Vector3d(state.com), locomotion.balancePoint(),
-                (float) locomotion.pace(), locomotion.drive().active(), (float) locomotion.strain(), up);
+                (float) locomotion.pace(), locomotion.drive().active(), (float) locomotion.strain(), up, (float) state.mass);
         for (UUID id : ship.getTrackingPlayers()) {
             ServerPlayer player = ship.getLevel().getServer().getPlayerList().getPlayer(id);
             if (player != null) PacketDistributor.sendToPlayer(player, packet);

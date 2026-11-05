@@ -181,11 +181,18 @@ public final class LegMesh {
         }
     }
 
-    /** World light at the middle of a segment (legs reach far from their block). */
+    /**
+     * World light at the middle of a segment (legs reach far from their block). A point inside an opaque block (a
+     * foot resting on or sunk into the ground, a buried knee) would read that block's own light, zero, and the part
+     * would flash black whenever the point dipped below the surface; the light is taken from the first open space
+     * above it instead (up to two blocks).
+     */
     public static int light(Level level, @Nullable Pose3dc pose, Vector3d origin, Vector3d a, Vector3d b) {
         Vector3d mid = new Vector3d(a).add(b).mul(0.5).add(origin);
         if (pose != null) pose.transformPosition(mid);
-        return LevelRenderer.getLightColor(level, BlockPos.containing(mid.x, mid.y, mid.z));
+        BlockPos.MutableBlockPos p = BlockPos.containing(mid.x, mid.y, mid.z).mutable();
+        for (int i = 0; i < 2 && level.getBlockState(p).isSolidRender(level, p); i++) p.move(0, 1, 0);
+        return LevelRenderer.getLightColor(level, p);
     }
 
     /** The interpolated pose of the ship this block is on, or null if it isn't on one. */

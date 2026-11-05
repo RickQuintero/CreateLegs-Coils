@@ -32,8 +32,12 @@ public final class SupportController {
 
     private SupportController() {}
 
-    /** A force at a world point. */
-    public record Push(Vector3d point, Vector3d force) {}
+    /**
+     * A force at a world point, from the leg {@code key}'s foot. {@code requiredPower} is the power this leg would
+     * need to carry the load the balance asked of it (1 = within the usual limit; more = it's capped and the ship
+     * sags or stops).
+     */
+    public record Push(Object key, Vector3d point, Vector3d force, double requiredPower) {}
 
     /** Everything to apply this physics step, in world space. */
     /**
@@ -52,6 +56,8 @@ public final class SupportController {
         Vector3d up = ship.up();
         List<Vector3d> feet = new ArrayList<>();
         List<Vector3d> hips = new ArrayList<>();
+        List<Object> keys = new ArrayList<>();
+        List<Double> powers = new ArrayList<>();
         double meanLength = 0;
         for (Leg leg : legs) {
             Vector3d hip = FootPlanner.hip(leg.spec, ship);
@@ -59,6 +65,8 @@ public final class SupportController {
             if (leg.supporting(hip)) {
                 feet.add(leg.planted);
                 hips.add(hip);
+                keys.add(leg.key);
+                powers.add(leg.spec.power());
             }
         }
         int n = feet.size();
@@ -90,8 +98,15 @@ public final class SupportController {
         double m = ship.mass, g = ship.g();
         double w0 = 2 * Math.PI * LocomotionTuning.SUPPORT_HZ;
         double lift = m * g + m * (w0 * w0 * heightError - 2 * LocomotionTuning.SUPPORT_DAMPING * w0 * verticalSpeed);
-        double maxLoad = LocomotionTuning.MAX_LEG_LOAD * m * g / n;
-        lift = Math.max(0, Math.min(maxLoad * n, lift));
+        // Each leg may carry up to its power times the usual share limit (Leg Power; 1 = as always).
+        double baseLoad = LocomotionTuning.MAX_LEG_LOAD * m * g / n;
+        double[] maxLoads = new double[n];
+        double totalCapacity = 0;
+        for (int i = 0; i < n; i++) {
+            maxLoads[i] = baseLoad * powers.get(i);
+            totalCapacity += maxLoads[i];
+        }
+        lift = Math.max(0, Math.min(totalCapacity, lift));
 
         // ── Grip ──
         double rate = drive.active() ? LocomotionTuning.TRACTION_RATE : LocomotionTuning.IDLE_TRACTION_RATE;
@@ -153,7 +168,13 @@ public final class SupportController {
         clampLength(needed, LocomotionTuning.MAX_LEVEL_ARM * weightTorque);
 
         // ── Share the loads ──
-        double[] loads = distribute(feet, ship.com, up, lift, needed, meanLength, maxLoad);
+        double[] loads = distribute(feet, ship.com, up, lift, needed, meanLength, maxLoads, null);
+        // What each leg would have to carry to hold the ship up and level, with no cap: the readout's "required
+        // power" (Leg Power). From the weight, not the height spring, so it reads steady while the ship settles.
+        double[] wanted = new double[n];
+        double[] uncapped = new double[n];
+        Arrays.fill(uncapped, Double.MAX_VALUE);
+        distribute(feet, ship.com, up, m * g, needed, meanLength, uncapped, wanted);
         Vector3d fromFeet = new Vector3d();
         List<Push> pushes = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
@@ -161,7 +182,7 @@ public final class SupportController {
             Vector3d grip = grips.get(i);
             double maxGrip = LocomotionTuning.FRICTION * loads[i];
             if (grip.length() > maxGrip) grip.normalize().mul(maxGrip);
-            pushes.add(new Push(new Vector3d(foot), new Vector3d(up).mul(loads[i]).add(grip)));
+            pushes.add(new Push(keys.get(i), new Vector3d(foot), new Vector3d(up).mul(loads[i]).add(grip), wanted[i] / baseLoad));
             fromFeet.add(new Vector3d(foot).sub(ship.com).cross(up).mul(loads[i]));
         }
         // What the feet can't give (tipping about the line between two feet, or a centre of mass outside them) is
@@ -195,6 +216,17 @@ public final class SupportController {
      */
     static double[] distribute(List<Vector3d> feet, Vector3d com, Vector3d up, double lift, Vector3d torque,
                                double scale, double maxLoad) {
+        double[] caps = new double[feet.size()];
+        Arrays.fill(caps, maxLoad);
+        return distribute(feet, com, up, lift, torque, scale, caps, null);
+    }
+
+    /**
+     * As above with each foot's own cap; {@code wanted}, if given, receives each foot's load before capping (what
+     * the balance asked of it).
+     */
+    static double[] distribute(List<Vector3d> feet, Vector3d com, Vector3d up, double lift, Vector3d torque,
+                               double scale, double[] maxLoads, double[] wanted) {
         int n = feet.size();
         // Two horizontal axes to express torques in.
         Vector3d e1 = ShipState.horizontal(Math.abs(up.x) < 0.9 ? new Vector3d(1, 0, 0) : new Vector3d(0, 0, 1), up).normalize();
@@ -233,7 +265,10 @@ public final class SupportController {
             active[worst] = false;
             w[worst] = 0;
         }
-        for (int i = 0; i < n; i++) w[i] = Math.max(0, Math.min(maxLoad, w[i]));
+        for (int i = 0; i < n; i++) {
+            if (wanted != null) wanted[i] = Math.max(0, w[i]);
+            w[i] = Math.max(0, Math.min(maxLoads[i], w[i]));
+        }
         return w;
     }
 }

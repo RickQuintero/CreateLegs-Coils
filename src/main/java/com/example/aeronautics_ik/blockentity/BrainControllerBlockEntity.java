@@ -84,7 +84,7 @@ public class BrainControllerBlockEntity extends BlockEntity implements BlockEnti
     public LegSpec spec() {
         Direction facing = getBlockState().getValue(BrainControllerBlock.FACING);
         Vector3d hip = new Vector3d(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5);
-        return new LegSpec(hip, new Vector3d(facing.getStepX(), 0, facing.getStepZ()), legLength());
+        return new LegSpec(hip, new Vector3d(facing.getStepX(), 0, facing.getStepZ()), legLength()).withPower(config.powerFactor());
     }
 
     @Override

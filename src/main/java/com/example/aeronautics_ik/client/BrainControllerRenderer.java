@@ -74,10 +74,12 @@ public class BrainControllerRenderer implements BlockEntityRenderer<BrainControl
             Vector3d world = view.foot(partialTick);
             if (world != null) foot = pose.transformPositionInverse(world).sub(origin);
         }
+        boolean following = foot != null;
         if (foot == null) {
             // Resting: hanging out and down, as if standing on air.
             foot = new Vector3d(hip).fma(length * LocomotionTuning.HOME_RADIUS, outward).fma(-length * LocomotionTuning.STAND_HEIGHT, up);
         }
+        foot = LegFootBlend.smooth(pos, foot, following, partialTick);   // no snap between the walking foot and rest
         Vector3d pole = new Vector3d(up).fma(0.6, outward).normalize();
         List<Vector3d> joints = LegKinematics.chain(hip, foot, be.knees(), length, pole);
 

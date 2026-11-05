@@ -67,6 +67,25 @@ neoForge {
             systemProperty 'aeronautics_ik.bench', 'sit'
             logLevel = org.slf4j.event.Level.INFO
         }
+        // Heavy ships (same harness): ./gradlew runHeavy, per-ship load lines in run-bench/logs/latest.log
+        heavy {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'heavy'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        extreme {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'extreme'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        lopsided {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'lopsided'
+            logLevel = org.slf4j.event.Level.INFO
+        }
     }
 
     mods {

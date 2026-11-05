@@ -330,7 +330,45 @@ public final class Locomotion {
         SupportController.Output out = current.isEmpty() ? SupportController.Output.NOTHING
                 : SupportController.compute(current, ship, drive, pace, balancePoint, dt);
         strain = Math.max(out.strain(), strain);   // held until the next tick reads it
+        Map<Object, Double> l = new HashMap<>();
+        Vector3d up = ship.up();
+        for (SupportController.Push p : out.pushes()) l.merge(p.key(), Math.max(0, p.force().dot(up)), Double::sum);
+        loads = l;
+        weight = ship.mass * ship.g();
+        // Required power: each leg's need averaged over about a second (zero while lifted), so the readout shows what
+        // it carries over its steps, steady as legs take turns.
+        Map<Object, Double> now = new HashMap<>();
+        for (SupportController.Push p : out.pushes()) now.merge(p.key(), p.requiredPower(), Math::max);
+        double k = 1 - Math.exp(-dt / LocomotionTuning.REQUIRED_POWER_SECONDS);
+        Map<Object, Double> r = new HashMap<>();
+        for (Leg leg : current) {
+            double old = requiredPower.getOrDefault(leg.key, 0.0);
+            r.put(leg.key, old + (now.getOrDefault(leg.key, 0.0) - old) * k);
+        }
+        requiredPower = r;
         return out;
+    }
+
+    private volatile Map<Object, Double> loads = Map.of();
+    private volatile Map<Object, Double> requiredPower = Map.of();
+    private volatile double weight;
+
+    /**
+     * The power each leg needs to carry what balance asks of it, averaged over about a second: 1 is the usual limit.
+     * Above the leg's power it's overloaded: capped, and the ship sags or stops.
+     */
+    public Map<Object, Double> requiredPower() {
+        return requiredPower;
+    }
+
+    /** Each supporting leg's load (force along up, the last physics step); legs not carrying any are absent. */
+    public Map<Object, Double> loads() {
+        return loads;
+    }
+
+    /** The ship's weight (mass × gravity) at the last physics step. */
+    public double weight() {
+        return weight;
     }
 
     /** How hard balancing was over the last tick (see {@link SupportController.Output#strain}). */
