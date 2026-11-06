@@ -1,0 +1,6 @@
+{
+  "message_id": "aeronautics_ik.plasma_bolt",
+  "scaling": "never",
+  "exhaustion": 0.1,
+  "effects": "burning"
+}

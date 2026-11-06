@@ -53,13 +53,32 @@ import java.util.Locale;
 public final class RenderBenchmark {
 
     /** "true": the performance suite; "legs": the leg showcase (customization and humanoid legs, screenshots). */
-    private static final String SUITE = System.getProperty("aeronautics_ik.bench", "");
+    private static final String SUITE = suite();
     private static final boolean ENABLED = !SUITE.isEmpty() && !SUITE.equals("false");
     private static final int SETTLE_TICKS = 80;    // chunk meshes rebuild, arcs and hum start
     private static final int MEASURE_TICKS = 120;  // 6 s of frames
     private static final int CAM_X = 0, CAM_Y = 22, CAM_Z = -26;
 
     private RenderBenchmark() {}
+
+    /**
+     * From the system property, or for a launcher that's already running (and so can't take new JVM arguments) from a
+     * file named aik_bench_suite.txt in the game directory, which is deleted at once so only that one launch runs it.
+     */
+    private static String suite() {
+        String suite = System.getProperty("aeronautics_ik.bench", "");
+        if (!suite.isEmpty()) return suite;
+        Path file = Path.of("aik_bench_suite.txt");
+        try {
+            if (Files.exists(file)) {
+                suite = Files.readString(file).trim();
+                Files.delete(file);
+            }
+        } catch (IOException e) {
+            AeronauticsIK.LOGGER.warn("[aik-bench] couldn't read {}", file, e);
+        }
+        return suite;
+    }
 
     /** @param camera where to look from ({@code /tp} x y z yaw pitch); @param time {@code /time set} value */
     private record Step(String name, int blocks, Setup setup, String camera, String time) {
@@ -85,6 +104,22 @@ public final class RenderBenchmark {
     private static void plan() {
         if (SUITE.equals("legs")) {
             planLegs();
+            return;
+        }
+        if (SUITE.equals("turrets")) {
+            planTurrets();
+            return;
+        }
+        if (SUITE.equals("turretbase")) {
+            planTurretBase();
+            return;
+        }
+        if (SUITE.equals("renderreach")) {
+            planRenderReach();
+            return;
+        }
+        if (SUITE.equals("longrange")) {
+            planLongRange();
             return;
         }
         if (SUITE.equals("lopsided")) {
@@ -182,6 +217,63 @@ public final class RenderBenchmark {
     }
 
     private interface Setup { void run(ServerLevel level); }
+
+    // ── Turrets (see TurretBench) ───────────────────────────────────────────────
+
+    private static void planTurrets() {
+        String wide = "11 30 -11 45 20", ship = "6 31 -7 0 35";
+        planTurretBase();
+        STEPS.add(new Step("plasma, six faces", 6, l -> TurretBench.sixFaces(l, RenderBenchmark::putIn, ModBlocks.PLASMA_TURRET.get(), 8), wide, "noon"));
+        STEPS.add(new Step("laser, six faces", 6, l -> { clear(l); TurretBench.sixFaces(l, RenderBenchmark::putIn, ModBlocks.LASER_TURRET.get(), 8); }, wide, "noon"));
+        STEPS.add(new Step("coil, six faces", 6, l -> { clear(l); TurretBench.sixFaces(l, RenderBenchmark::putIn, ModBlocks.COIL_TURRET.get(), 7); }, wide, "noon"));
+        STEPS.add(new Step("no target: all fire forward", 3, l -> { clear(l); TurretBench.noTarget(l, RenderBenchmark::putIn); }, "0 29 9 180 25", "noon"));
+        planLongRange();
+        STEPS.add(new Step("long range: bolts burn out", 1, l -> { clear(l); TurretBench.burnOut(l, RenderBenchmark::putIn); }, "0 29 9 180 10", "noon"));
+        STEPS.add(new Step("settings screen", 3, l -> {}, "0 29 9 180 25", "noon"));
+        STEPS.add(new Step("items", 0, l -> { clear(l); TurretBench.items(l); }, "0 25 -2 0 0", "noon"));
+        STEPS.add(new Step("rules: bottom signal only, categories, power cut", 3, l -> { clear(l); TurretBench.rules(l, RenderBenchmark::putIn); }, "0 32 14 180 25", "noon"));
+        STEPS.add(new Step("placed as a player would", 6, l -> { clear(l); TurretBench.placeOnGround(l, RenderBenchmark::putIn); }, "0 30 -8 0 30", "noon"));
+        STEPS.add(new Step("coil weapon in hand", 0, l -> { clear(l); TurretBench.handHeld(l); }, "0 25 0 0 0", "noon"));
+        STEPS.add(new Step("beams: explosive on dirt, incendiary on planks", 2, l -> { clear(l); TurretBench.beams(l, RenderBenchmark::putIn); }, "0 33 3 180 20", "noon"));
+        STEPS.add(new Step("crossing flyer, plasma leads it", 1, l -> { clear(l); TurretBench.crossing(l, RenderBenchmark::putIn); }, wide, "noon"));
+        if (net.neoforged.fml.ModList.get().isLoaded("matrixsentinels")) {
+            STEPS.add(new Step("sentinels, real AI", 3, l -> { clear(l); TurretBench.sentinels(l, RenderBenchmark::putIn); }, "0 34 16 180 25", "noon"));
+        }
+        STEPS.add(new Step("ship: deck and side turrets, tilted 28 degrees", 4, l -> { clear(l); TurretBench.ship(l, 0, 20, 0); }, ship, "noon"));
+        STEPS.add(new Step("ship: placing on the tilted deck", 5, l -> TurretBench.placeOnShip(l, new Vec3(6, 21, 6)), ship, "noon"));
+        STEPS.add(new Step("ship: rolling", 4, l -> {}, ship, "noon"));
+        STEPS.add(new Step("forty turrets on one ship", 40, l -> TurretBench.many(l, 400, 20, 0), "410 45 -25 0 30", "noon"));
+    }
+
+    private static void planLongRange() {
+        STEPS.add(new Step("long range: laser alone at 90", 1, l -> { clear(l); TurretBench.longRange(l, RenderBenchmark::putIn, ModBlocks.LASER_TURRET.get(), 90); }, "0 29 -9 0 10", "noon"));
+        STEPS.add(new Step("long range: plasma alone at 110", 1, l -> { clear(l); TurretBench.longRange(l, RenderBenchmark::putIn, ModBlocks.PLASMA_TURRET.get(), 110); }, "0 29 30 0 10", "noon"));
+        STEPS.add(new Step("long range: plasma alone at 170", 1, l -> { clear(l); TurretBench.longRange(l, RenderBenchmark::putIn, ModBlocks.PLASMA_TURRET.get(), 170); }, "0 29 80 0 10", "noon"));
+    }
+
+    /** A ship with 12 modelled block entities from near and far, facing it and away. Ship centre: 6 41 6. */
+    private static void planRenderReach() {
+        STEPS.add(new Step("reach: 30 blocks", 12, l -> TurretBench.reachShip(l, 0, 40, 0), "6 50 -24 0 15", "noon"));
+        STEPS.add(new Step("reach: 30 blocks, facing away (near: as before)", 12, l -> {}, "6 50 -24 180 15", "noon"));
+        STEPS.add(new Step("reach: 100 blocks", 12, l -> {}, "6 60 -94 0 11", "noon"));
+        STEPS.add(new Step("reach: 100 blocks, ship at the screen edge", 12, l -> {}, "6 60 -94 35 11", "noon"));
+        STEPS.add(new Step("reach: 100 blocks, facing away", 12, l -> {}, "6 60 -94 180 11", "noon"));
+        STEPS.add(new Step("reach: 200 blocks", 12, l -> {}, "6 60 -194 0 5", "noon"));
+        STEPS.add(new Step("reach: 300 blocks", 12, l -> {}, "6 60 -294 0 4", "noon"));
+        STEPS.add(new Step("reach: 345 blocks, past ship tracking", 12, l -> {}, "6 60 -339 0 3", "noon"));
+    }
+
+    /** The base seen from behind and below, on the ground and on a ship. */
+    private static void planTurretBase() {
+        STEPS.add(new Step("base: on a block, from below", 4, l -> { TurretBench.logCulling(); TurretBench.baseOnGround(l, RenderBenchmark::putIn); }, "4 20 -8 31 -35", "noon"));
+        STEPS.add(new Step("base: side mounts from behind", 4, l -> TurretBench.baseOnGround(l, RenderBenchmark::putIn), "0 27 -3 -60 10", "noon"));
+        STEPS.add(new Step("base: on a little ship, from below", 2, l -> TurretBench.baseOnShip(l, 200, 30, 0), "196 25 -6 -35 -37", "noon"));
+    }
+
+    private static void putIn(BlockPos p, BlockState s) {
+        ServerLevel l = Minecraft.getInstance().getSingleplayerServer().overworld();
+        put(l, p, s);
+    }
 
     // ── Leg showcase ────────────────────────────────────────────────────────────
 
@@ -526,6 +618,21 @@ public final class RenderBenchmark {
             int t = timer;
             server.execute(() -> logWalkers(t));
         }
+        if (SUITE.equals("renderreach") && timer > 0 && step < 2) {
+            int t = timer;
+            server.execute(() -> TurretBench.orbit(server.overworld(), t, 6, 41, 6));
+        }
+        if ((SUITE.equals("turrets") || SUITE.equals("longrange")) && timer > 0) {
+            int t = timer;
+            String name = STEPS.get(step).name;
+            server.execute(() -> {
+                if (name.contains("crossing")) TurretBench.moveCrosser(server.overworld(), t);
+                if (name.contains("rolling") && t % 4 == 0) TurretBench.rollShip(server.overworld());
+                if (name.contains("power cut") && t == 100) TurretBench.cutPower(server.overworld());
+                if (name.contains("in hand") && t > 20) TurretBench.useCoilWeapon(server.overworld(), t);
+                if (t % 40 == 0) TurretBench.report(server, t, name, name.contains("forty") ? new Vec3(410, 20, 10) : new Vec3(TurretBench.X, TurretBench.Y, TurretBench.Z));
+            });
+        }
         if (timer == 0) {
             Step s = STEPS.get(step);
             Runnable placeIt = () -> {
@@ -543,10 +650,16 @@ public final class RenderBenchmark {
             FRAMES.clear();
             lastFrame = 0;
             measuring = true;
+        } else if (timer == SETTLE_TICKS && SUITE.equals("turrets") && STEPS.get(step).name.contains("screen")) {
+            BlockPos at = new BlockPos(TurretBench.X, TurretBench.Y, TurretBench.Z);
+            mc.setScreen(new com.example.aeronautics_ik.client.TurretConfigScreen(new com.example.aeronautics_ik.network.OpenTurretConfigPacket(at, 2, 45f, 15f, true), com.example.aeronautics_ik.turret.TurretType.LASER));
+            measuring = true;
         } else if (timer == SETTLE_TICKS) {
+            if (mc.screen instanceof com.example.aeronautics_ik.client.TurretConfigScreen) mc.setScreen(null);
             FRAMES.clear();
             lastFrame = 0;
             measuring = true;
+            com.example.aeronautics_ik.client.RenderReach.drawn = 0;
             LAST_FOOT.clear();   // compare frames within this window only
             LAST_STEP.clear();
             centresBefore = SuperconductorField.shipCentres();
@@ -646,6 +759,9 @@ public final class RenderBenchmark {
         String line = String.format(Locale.ROOT,
                 "%-72s blocks %5d | %6.1f fps | avg %6.2f ms | p95 %6.2f ms | worst %7.2f ms | ships %d, tracked %d, arcs %d, drift %.1f",
                 s.name, s.blocks, fps, avg, p95, worst, SuperconductorField.ships(), SuperconductorField.tracked(), SuperconductorField.arcs(), drift);
+        if (SUITE.equals("renderreach")) {
+            line += String.format(Locale.ROOT, " | models drawn per frame %.1f", f.length == 0 ? 0 : (double) com.example.aeronautics_ik.client.RenderReach.drawn / f.length);
+        }
         if (SUITE.equals("smooth")) {
             line += String.format(Locale.ROOT, " | foot light samples %d: old in ground %d, old dark %d, new dark %d", lightFrames, oldInGround, oldDark, newDark);
             lightFrames = oldInGround = oldDark = newDark = 0;

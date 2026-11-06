@@ -61,6 +61,7 @@ public final class ModClientEvents {
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/electro_lift_coil_shader"), "standalone"));
         event.register(new ModelResourceLocation(
                 ResourceLocation.fromNamespaceAndPath(AeronauticsIK.MOD_ID, "block/heavy_electro_lift_shader"), "standalone"));
+        TurretRenderer.MODELS.forEach(event::register);
     }
 
     @SubscribeEvent
@@ -80,6 +81,13 @@ public final class ModClientEvents {
         event.registerBlockEntityRenderer(
                 ModBlockEntities.VELOCITY_INTERFACE.get(),
                 VelocityInterfaceRenderer::new);
+
+        event.registerBlockEntityRenderer(
+                ModBlockEntities.TURRET.get(),
+                TurretRenderer::new);
+        event.registerEntityRenderer(
+                com.example.aeronautics_ik.registry.ModEntityTypes.PLASMA_BOLT.get(),
+                PlasmaBoltRenderer::new);
 
         // The Superconductor has no renderer: it's an ordinary block model, baked into the chunk mesh, so thousands
         // of them cost nothing per frame (see SuperconductorField for its arcs and hum).

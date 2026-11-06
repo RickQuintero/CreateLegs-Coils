@@ -6,6 +6,10 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 /**
  * The Electro Lift Coil's hum, looping on a player while they fire a Coil Weapon. Follows the shooter,
@@ -14,19 +18,29 @@ import net.minecraft.world.entity.LivingEntity;
 public class CoilWeaponSoundInstance extends AbstractTickableSoundInstance {
 
     private static final float FULL_VOLUME = 0.55f;
-    private final LivingEntity shooter;
+    private final Supplier<Vec3> position;
+    private final BooleanSupplier running;
+    private int age;
     private boolean fading;
 
     public CoilWeaponSoundInstance(LivingEntity shooter) {
+        this(() -> new Vec3(shooter.getX(), shooter.getEyeY(), shooter.getZ()),
+                () -> !shooter.isRemoved() && CoilBeamEffects.isFiring(shooter.getId()));
+    }
+
+    /** A hum at a point that may move: a Coil Turret's muzzle. It fades out once {@code running} says stop. */
+    public CoilWeaponSoundInstance(Supplier<Vec3> position, BooleanSupplier running) {
         super(ModSounds.COIL_HUM.get(), SoundSource.PLAYERS, SoundInstance.createUnseededRandom());
-        this.shooter = shooter;
+        this.position = position;
+        this.running = running;
         this.looping = true;
         this.delay = 0;
         this.volume = 0.05f;
         this.pitch = 1.15f;
-        this.x = shooter.getX();
-        this.y = shooter.getY();
-        this.z = shooter.getZ();
+        Vec3 p = position.get();
+        this.x = p.x;
+        this.y = p.y;
+        this.z = p.z;
     }
 
     public void fadeOut() {
@@ -35,16 +49,18 @@ public class CoilWeaponSoundInstance extends AbstractTickableSoundInstance {
 
     @Override
     public void tick() {
-        if (shooter.isRemoved() || (!fading && !CoilBeamEffects.isFiring(shooter.getId()))) fading = true;
-        x = shooter.getX();
-        y = shooter.getEyeY();
-        z = shooter.getZ();
+        if (!fading && !running.getAsBoolean()) fading = true;
+        Vec3 p = position.get();
+        x = p.x;
+        y = p.y;
+        z = p.z;
+        age++;
         if (fading) {
             volume *= 0.6f;
             if (volume < 0.01f) stop();
         } else {
             volume += (FULL_VOLUME - volume) * 0.35f;
-            pitch = 1.1f + (float) Math.sin(shooter.tickCount * 0.6) * 0.04f;   // a slight electrical warble
+            pitch = 1.1f + (float) Math.sin(age * 0.6) * 0.04f;   // a slight electrical warble
         }
     }
 

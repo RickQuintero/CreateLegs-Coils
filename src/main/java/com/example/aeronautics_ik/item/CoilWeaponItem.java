@@ -9,6 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
@@ -22,7 +24,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -87,20 +91,7 @@ public class CoilWeaponItem extends Item {
         int firing = getUseDuration(stack, user) - remainingTicks;
 
         List<LivingEntity> targets = findTargets(player);
-        if (firing % PULSE_TICKS == 0) {
-            for (LivingEntity target : targets) {
-                double dist = player.getEyePosition().distanceTo(target.getBoundingBox().getCenter());
-                float falloff = dist <= FULL_DAMAGE_RANGE ? 1f
-                        : (float) (1.0 - 0.5 * (dist - FULL_DAMAGE_RANGE) / (RANGE - FULL_DAMAGE_RANGE));
-                target.hurt(ModDamageTypes.coilDischarge(player), PULSE_DAMAGE * falloff);
-            }
-            if (!targets.isEmpty()) {
-                LivingEntity first = targets.get(0);
-                server.playSound(null, first.getX(), first.getY() + first.getBbHeight() * 0.5, first.getZ(),
-                        ModSounds.COIL_DISCHARGE.get(), SoundSource.PLAYERS, 0.45f,
-                        0.9f + server.random.nextFloat() * 0.25f);
-            }
-        }
+        if (firing % PULSE_TICKS == 0) pulse(server, targets, player.getEyePosition(), ModDamageTypes.coilDischarge(player));
         if (firing % SYNC_TICKS == 0) {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
                     new CoilBeamPacket(player.getId(), true, targets.stream().mapToInt(LivingEntity::getId).toArray()));
@@ -117,6 +108,22 @@ public class CoilWeaponItem extends Item {
         stopBeam(user.level(), user);
     }
 
+    /** One damage pulse to each target, with distance falloff. Shared with the Coil Turret. */
+    public static void pulse(ServerLevel server, List<LivingEntity> targets, Vec3 from, DamageSource source) {
+        for (LivingEntity target : targets) {
+            double dist = from.distanceTo(target.getBoundingBox().getCenter());
+            float falloff = dist <= FULL_DAMAGE_RANGE ? 1f
+                    : (float) (1.0 - 0.5 * (dist - FULL_DAMAGE_RANGE) / (RANGE - FULL_DAMAGE_RANGE));
+            target.hurt(source, PULSE_DAMAGE * falloff);
+        }
+        if (!targets.isEmpty()) {
+            LivingEntity first = targets.get(0);
+            server.playSound(null, first.getX(), first.getY() + first.getBbHeight() * 0.5, first.getZ(),
+                    ModSounds.COIL_DISCHARGE.get(), SoundSource.PLAYERS, 0.45f,
+                    0.9f + server.random.nextFloat() * 0.25f);
+        }
+    }
+
     private static void stopBeam(Level level, LivingEntity user) {
         if (!level.isClientSide) {
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(user, new CoilBeamPacket(user.getId(), false, new int[0]));
@@ -131,12 +138,21 @@ public class CoilWeaponItem extends Item {
      */
     public static List<LivingEntity> findTargets(Player player) {
         Level level = player.level();
-        Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         AABB search = player.getBoundingBox().expandTowards(look.scale(RANGE)).inflate(3.0);
+        return inCone(level, level.getEntitiesOfClass(LivingEntity.class, search, e -> canTarget(player, e)),
+                player.getEyePosition(), look, player.position(), player);
+    }
 
+    /**
+     * Of these candidates, those the discharge reaches from {@code eye} along {@code look}, nearest to {@code nearTo}
+     * first. Shared with the Coil Turret, whose candidates are already filtered by its target settings.
+     *
+     * @param shooter what the sight check ignores, or null for none
+     */
+    public static List<LivingEntity> inCone(Level level, List<LivingEntity> candidates, Vec3 eye, Vec3 look, Vec3 nearTo, @Nullable Entity shooter) {
         List<LivingEntity> hits = new ArrayList<>();
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, search, e -> canTarget(player, e))) {
+        for (LivingEntity e : candidates) {
             AABB box = e.getBoundingBox();
             Vec3 centre = box.getCenter();
             double along = centre.subtract(eye).dot(look);
@@ -148,10 +164,10 @@ public class CoilWeaponItem extends Item {
             double dist = to.length();
             if (dist > RANGE) continue;
             if (dist > 0.5 && to.scale(1.0 / dist).dot(look) < CONE_COS) continue;
-            if (!clearPath(level, player, eye, closest)) continue;
+            if (!clearPath(level, shooter, eye, closest)) continue;
             hits.add(e);
         }
-        hits.sort(Comparator.comparingDouble(e -> e.distanceToSqr(player)));
+        hits.sort(Comparator.comparingDouble(e -> e.distanceToSqr(nearTo)));
         return hits.size() > MAX_TARGETS ? hits.subList(0, MAX_TARGETS) : hits;
     }
 
@@ -162,8 +178,9 @@ public class CoilWeaponItem extends Item {
         return !(e instanceof OwnableEntity pet && player.equals(pet.getOwner()));
     }
 
-    private static boolean clearPath(Level level, Player player, Vec3 from, Vec3 to) {
-        BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+    private static boolean clearPath(Level level, @Nullable Entity shooter, Vec3 from, Vec3 to) {
+        BlockHitResult hit = level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+                shooter == null ? CollisionContext.empty() : CollisionContext.of(shooter)));
         return hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceTo(from) >= from.distanceTo(to) - 0.3;
     }
 

@@ -80,6 +80,27 @@ neoForge {
             systemProperty 'aeronautics_ik.bench', 'extreme'
             logLevel = org.slf4j.event.Level.INFO
         }
+        // Turrets in a real world (client/dev/TurretBench): ./gradlew runTurrets, [aik-bench] turret lines in run-bench/logs/latest.log
+        turrets {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'turrets'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        // The turret base from behind and below: ./gradlew runTurretbase, screenshots in run-bench/screenshots/aik_turretbase_*.png
+        turretbase {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'turretbase'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        // Models at a distance on a ship: ./gradlew runRenderreach, models drawn per frame in run-bench/logs/latest.log
+        renderreach {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'renderreach'
+            logLevel = org.slf4j.event.Level.INFO
+        }
         lopsided {
             client()
             gameDirectory = project.file('run-bench')

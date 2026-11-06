@@ -29,6 +29,9 @@ public final class ModCreativeTabs {
                                 output.accept(ModItems.PROBE_MOVER.get());
                                 output.accept(ModItems.VELOCITY_INTERFACE.get());
                                 output.accept(ModItems.COIL_WEAPON.get());
+                                output.accept(ModItems.PLASMA_TURRET.get());
+                                output.accept(ModItems.LASER_TURRET.get());
+                                output.accept(ModItems.COIL_TURRET.get());
                             })
                             .build());
 

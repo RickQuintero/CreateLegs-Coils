@@ -1,0 +1,10 @@
+{
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:solid",
+  "model": "aeronautics_ik:models/block/turret_barrel_laser.obj",
+  "flip_v": false,
+  "textures": {
+    "sheet": "aeronautics_ik:block/turret_laser",
+    "particle": "aeronautics_ik:block/turret_laser"
+  }
+}

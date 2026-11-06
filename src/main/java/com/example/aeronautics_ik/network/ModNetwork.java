@@ -21,7 +21,7 @@ public final class ModNetwork {
     @SubscribeEvent
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         // "1" is the protocol version; bump when packet formats change.
-        PayloadRegistrar registrar = event.registrar("7");   // 7: leg power, per-leg load in the leg sync
+        PayloadRegistrar registrar = event.registrar("8");   // 8: turrets
 
         // Walking ships: feet and debug picture, every tick
         registrar.playToClient(
@@ -65,6 +65,22 @@ public final class ModNetwork {
                 CoilBeamPacket.TYPE,
                 CoilBeamPacket.CODEC,
                 CoilBeamPacket::handle);
+
+        // Turrets — head position and weapon state; settings screen
+        registrar.playToClient(
+                TurretStatePacket.TYPE,
+                TurretStatePacket.CODEC,
+                TurretStatePacket::handle);
+
+        registrar.playToClient(
+                OpenTurretConfigPacket.TYPE,
+                OpenTurretConfigPacket.CODEC,
+                OpenTurretConfigPacket::handle);
+
+        registrar.playToServer(
+                TurretConfigUpdatePacket.TYPE,
+                TurretConfigUpdatePacket.CODEC,
+                TurretConfigUpdatePacket::handle);
 
         // Velocity Interface — live sub-level velocity display
         registrar.playToClient(

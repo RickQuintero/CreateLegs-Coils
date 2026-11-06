@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "aeronautics_ik:plasma_turret",
+    "aeronautics_ik:laser_turret",
+    "aeronautics_ik:coil_turret"
+  ]
+}

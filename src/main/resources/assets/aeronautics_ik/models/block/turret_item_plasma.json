@@ -1,0 +1,10 @@
+{
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:solid",
+  "model": "aeronautics_ik:models/block/turret_item_plasma.obj",
+  "flip_v": false,
+  "textures": {
+    "sheet": "aeronautics_ik:block/turret_plasma",
+    "particle": "aeronautics_ik:block/turret_plasma"
+  }
+}

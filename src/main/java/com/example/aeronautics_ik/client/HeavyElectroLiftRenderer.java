@@ -81,7 +81,7 @@ public class HeavyElectroLiftRenderer
                     1f, 1f, 1f, FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
             ps.popPose();
 
-            if (sf > 0.01f) {
+            if (sf > 0.01f && RenderReach.near()) {
                 ps.pushPose();
                 ps.translate(nx * wave, ny * wave, nz * wave);
                 applyShaderFacingRotation(ps, facing);
@@ -109,7 +109,7 @@ public class HeavyElectroLiftRenderer
                 255, 255, 255, ElectromagneticShaderManager.alpha(0.40f));
         ps.popPose();
 
-        if (sf > 0.01f) {
+        if (sf > 0.01f && RenderReach.near()) {
             ps.pushPose();
             ps.translate(nx * wave, ny * wave, nz * wave);
             applyShaderFacingRotation(ps, facing);
@@ -168,5 +168,9 @@ public class HeavyElectroLiftRenderer
     @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(HeavyElectroLiftBlockEntity be) {
         return new net.minecraft.world.phys.AABB(be.getBlockPos()).inflate(1.5);
     }
-    @Override public int getViewDistance() { return 64; }
+    /** Visible as far as the ship it's on. The disc reaches 1.5 blocks from the block's centre on any facing, plus its wave. */
+    @Override public boolean shouldRender(HeavyElectroLiftBlockEntity be, net.minecraft.world.phys.Vec3 camera) {
+        return RenderReach.shouldRender(be, camera, 2.5);
+    }
+    @Override public int getViewDistance() { return RenderReach.viewDistance(); }
 }

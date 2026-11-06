@@ -39,6 +39,25 @@ public final class ClientPacketHandlers {
                 new AdvancedGyroscopeScreen(pkt.pos(), pkt.gyroMode(), pkt.baseStrength()));
     }
 
+    public static void openTurretConfig(com.example.aeronautics_ik.network.OpenTurretConfigPacket pkt) {
+        if (Minecraft.getInstance().level != null
+                && Minecraft.getInstance().level.getBlockEntity(pkt.pos()) instanceof com.example.aeronautics_ik.blockentity.TurretBlockEntity be) {
+            Minecraft.getInstance().setScreen(new TurretConfigScreen(pkt, be.type()));
+        }
+    }
+
+    public static void turretState(com.example.aeronautics_ik.network.TurretStatePacket pkt) {
+        if (Minecraft.getInstance().level != null) TurretEffects.receive(pkt);
+    }
+
+    public static void plasmaBoltTick(com.example.aeronautics_ik.entity.PlasmaBoltEntity bolt) {
+        TurretAudio.boltTick(bolt);
+    }
+
+    public static void plasmaBoltImpact(com.example.aeronautics_ik.entity.PlasmaBoltEntity bolt) {
+        TurretAudio.boltImpact(bolt);
+    }
+
     public static void electricArcState(ElectricArcStatePacket pkt) {
         if (Minecraft.getInstance().level != null)
             ElectricArcRenderer.receive(pkt);

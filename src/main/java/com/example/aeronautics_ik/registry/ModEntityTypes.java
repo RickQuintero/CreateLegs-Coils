@@ -24,4 +24,15 @@ public final class ModEntityTypes {
                     .fireImmune()
                     .clientTrackingRange(0)
                     .build("leg_proxy"));
+
+    /** A Plasma Turret's bolt. Its flight is deterministic, so position updates can be sparse. */
+    public static final DeferredHolder<EntityType<?>, EntityType<com.example.aeronautics_ik.entity.PlasmaBoltEntity>> PLASMA_BOLT =
+            ENTITY_TYPES.register("plasma_bolt", () -> EntityType.Builder.<com.example.aeronautics_ik.entity.PlasmaBoltEntity>of(com.example.aeronautics_ik.entity.PlasmaBoltEntity::new, MobCategory.MISC)
+                    .sized(0.3f, 0.3f)
+                    .noSave()
+                    .noSummon()
+                    .fireImmune()
+                    .clientTrackingRange(13)      // chunks: seen for the whole of the turret's range
+                    .updateInterval(5)
+                    .build("plasma_bolt"));
 }

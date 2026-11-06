@@ -40,5 +40,93 @@
       { "name": "aeronautics_ik:block/superconductor/buzz1", "attenuation_distance": 15 },
       { "name": "aeronautics_ik:block/superconductor/buzz2", "attenuation_distance": 15 }
     ]
+  },
+
+  "block.laser_turret.start": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.laser_turret.start",
+    "sounds": [
+      { "name": "aeronautics_ik:block/laser_turret/start", "attenuation_distance": 56, "preload": true }
+    ]
+  },
+
+  "block.laser_turret.loop": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.laser_turret.loop",
+    "sounds": [
+      { "name": "aeronautics_ik:block/laser_turret/loop", "attenuation_distance": 48, "preload": true }
+    ]
+  },
+
+  "block.laser_turret.stop": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.laser_turret.stop",
+    "sounds": [
+      { "name": "aeronautics_ik:block/laser_turret/stop", "attenuation_distance": 48, "preload": true }
+    ]
+  },
+
+  "block.laser_turret.impact": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.laser_turret.impact",
+    "sounds": [
+      { "name": "aeronautics_ik:block/laser_turret/impact1", "attenuation_distance": 32, "preload": true },
+      { "name": "aeronautics_ik:block/laser_turret/impact2", "attenuation_distance": 32, "preload": true },
+      { "name": "aeronautics_ik:block/laser_turret/impact3", "attenuation_distance": 32, "preload": true }
+    ]
+  },
+
+  "block.laser_turret.burn": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.laser_turret.burn",
+    "sounds": [
+      { "name": "aeronautics_ik:block/laser_turret/impact_loop", "attenuation_distance": 28, "preload": true }
+    ]
+  },
+
+  "block.plasma_turret.fire": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.plasma_turret.fire",
+    "sounds": [
+      { "name": "aeronautics_ik:block/plasma_turret/fire1", "attenuation_distance": 64, "preload": true },
+      { "name": "aeronautics_ik:block/plasma_turret/fire2", "attenuation_distance": 64, "preload": true },
+      { "name": "aeronautics_ik:block/plasma_turret/fire3", "attenuation_distance": 64, "preload": true },
+      { "name": "aeronautics_ik:block/plasma_turret/fire4", "attenuation_distance": 64, "preload": true }
+    ]
+  },
+
+  "block.plasma_turret.loop": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.plasma_turret.loop",
+    "sounds": [
+      { "name": "aeronautics_ik:block/plasma_turret/loop", "attenuation_distance": 36, "preload": true }
+    ]
+  },
+
+  "block.plasma_turret.charge": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.plasma_turret.charge",
+    "sounds": [
+      { "name": "aeronautics_ik:block/plasma_turret/charge", "attenuation_distance": 40, "preload": true }
+    ]
+  },
+
+  "block.plasma_turret.impact": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.plasma_turret.impact",
+    "sounds": [
+      { "name": "aeronautics_ik:block/plasma_turret/impact1", "attenuation_distance": 40, "preload": true },
+      { "name": "aeronautics_ik:block/plasma_turret/impact2", "attenuation_distance": 40, "preload": true },
+      { "name": "aeronautics_ik:block/plasma_turret/impact3", "attenuation_distance": 40, "preload": true }
+    ]
+  },
+
+  "block.plasma_turret.flyby": {
+    "category": "blocks",
+    "subtitle": "subtitles.aeronautics_ik.block.plasma_turret.flyby",
+    "sounds": [
+      { "name": "aeronautics_ik:block/plasma_turret/flyby1", "attenuation_distance": 20, "preload": true },
+      { "name": "aeronautics_ik:block/plasma_turret/flyby2", "attenuation_distance": 20, "preload": true }
+    ]
   }
 }

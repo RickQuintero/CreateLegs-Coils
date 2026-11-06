@@ -1,0 +1,10 @@
+{
+  "loader": "neoforge:obj",
+  "render_type": "minecraft:solid",
+  "model": "aeronautics_ik:models/block/turret_base.obj",
+  "flip_v": false,
+  "textures": {
+    "sheet": "aeronautics_ik:block/turret_base",
+    "particle": "aeronautics_ik:block/turret_base"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "message_id": "aeronautics_ik.laser_beam",
+  "scaling": "never",
+  "exhaustion": 0.1,
+  "effects": "burning"
+}

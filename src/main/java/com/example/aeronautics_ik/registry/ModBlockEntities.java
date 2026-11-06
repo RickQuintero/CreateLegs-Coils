@@ -8,6 +8,7 @@ import com.example.aeronautics_ik.blockentity.GaitClockBlockEntity;
 import com.example.aeronautics_ik.blockentity.HeavyElectroLiftBlockEntity;
 import com.example.aeronautics_ik.blockentity.HumanoidBrainControllerBlockEntity;
 import com.example.aeronautics_ik.blockentity.SuperconductorBlockEntity;
+import com.example.aeronautics_ik.blockentity.TurretBlockEntity;
 import com.example.aeronautics_ik.blockentity.VelocityInterfaceBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -65,6 +66,13 @@ public final class ModBlockEntities {
             VELOCITY_INTERFACE = BLOCK_ENTITIES.register("velocity_interface", () ->
                     BlockEntityType.Builder
                             .of(VelocityInterfaceBlockEntity::new, ModBlocks.VELOCITY_INTERFACE.get())
+                            .build(null));
+
+    /** All three turrets: the block says which one it is. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TurretBlockEntity>>
+            TURRET = BLOCK_ENTITIES.register("turret", () ->
+                    BlockEntityType.Builder
+                            .of(TurretBlockEntity::new, ModBlocks.PLASMA_TURRET.get(), ModBlocks.LASER_TURRET.get(), ModBlocks.COIL_TURRET.get())
                             .build(null));
 
     private ModBlockEntities() {}

@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "aeronautics_ik:coil_discharge"
+    "aeronautics_ik:coil_discharge",
+    "aeronautics_ik:laser_beam"
   ]
 }

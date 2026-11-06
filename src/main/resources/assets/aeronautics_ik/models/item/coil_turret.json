@@ -1,0 +1,124 @@
+{
+  "parent": "aeronautics_ik:block/turret_item_coil",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0.0,
+        0.072,
+        0.042
+      ],
+      "scale": [
+        0.2083,
+        0.2083,
+        0.2083
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        3.033,
+        0.0
+      ],
+      "scale": [
+        0.0833,
+        0.0833,
+        0.0833
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        0.067,
+        0.0
+      ],
+      "scale": [
+        0.1667,
+        0.1667,
+        0.1667
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.0,
+        2.513,
+        0.048
+      ],
+      "scale": [
+        0.125,
+        0.125,
+        0.125
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.0,
+        2.513,
+        0.048
+      ],
+      "scale": [
+        0.125,
+        0.125,
+        0.125
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0.0,
+        0.053,
+        0.0
+      ],
+      "scale": [
+        0.1333,
+        0.1333,
+        0.1333
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        0.0,
+        0.053,
+        0.0
+      ],
+      "scale": [
+        0.1333,
+        0.1333,
+        0.1333
+      ]
+    }
+  }
+}

@@ -8,7 +8,9 @@ import com.example.aeronautics_ik.block.GaitClockBlock;
 import com.example.aeronautics_ik.block.HeavyElectroLiftBlock;
 import com.example.aeronautics_ik.block.HumanoidBrainControllerBlock;
 import com.example.aeronautics_ik.block.SuperconductorBlock;
+import com.example.aeronautics_ik.block.TurretBlock;
 import com.example.aeronautics_ik.block.VelocityInterfaceBlock;
+import com.example.aeronautics_ik.turret.TurretType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -77,6 +79,18 @@ public final class ModBlocks {
                             .requiresCorrectToolForDrops()
                             .lightLevel(s -> 4)   // dim CRT glow
                             .noOcclusion()));
+
+    public static final DeferredBlock<TurretBlock> PLASMA_TURRET = turret("plasma_turret", TurretType.PLASMA);
+    public static final DeferredBlock<TurretBlock> LASER_TURRET = turret("laser_turret", TurretType.LASER);
+    public static final DeferredBlock<TurretBlock> COIL_TURRET = turret("coil_turret", TurretType.COIL);
+
+    private static DeferredBlock<TurretBlock> turret(String name, TurretType type) {
+        return BLOCKS.register(name, () -> new TurretBlock(type, BlockBehaviour.Properties.of()
+                .strength(3.5f)
+                .requiresCorrectToolForDrops()
+                .lightLevel(s -> s.getValue(TurretBlock.POWERED) ? 7 : 0)
+                .noOcclusion()));
+    }
 
     private ModBlocks() {}
 }

@@ -54,5 +54,17 @@ public final class ModItems {
             ITEMS.register("velocity_interface", () ->
                     new BlockItem(ModBlocks.VELOCITY_INTERFACE.get(), new Item.Properties()));
 
+    public static final DeferredItem<BlockItem> PLASMA_TURRET =
+            ITEMS.register("plasma_turret", () ->
+                    new BlockItem(ModBlocks.PLASMA_TURRET.get(), new Item.Properties()));
+
+    public static final DeferredItem<BlockItem> LASER_TURRET =
+            ITEMS.register("laser_turret", () ->
+                    new BlockItem(ModBlocks.LASER_TURRET.get(), new Item.Properties()));
+
+    public static final DeferredItem<BlockItem> COIL_TURRET =
+            ITEMS.register("coil_turret", () ->
+                    new BlockItem(ModBlocks.COIL_TURRET.get(), new Item.Properties()));
+
     private ModItems() {}
 }

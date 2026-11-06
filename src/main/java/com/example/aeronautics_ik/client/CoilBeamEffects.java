@@ -44,6 +44,7 @@ import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Vector3f;
 
+import javax.annotation.Nullable;
 import java.io.Reader;
 import net.neoforged.neoforge.event.level.LevelEvent;
 
@@ -76,7 +77,7 @@ public final class CoilBeamEffects {
     /** A beam stops if no update arrives for this long (the server sends one every 2 ticks). */
     private static final long TTL_MS = 300;
     /** With nothing to hit, the arcs only sputter this far ahead of the muzzle. */
-    private static final double SPUTTER_RANGE = 3.5;
+    static final double SPUTTER_RANGE = 3.5;
     /** Movement while firing: vanilla slows item use to 20%; we bring it back up to 70% (no sprinting). */
     private static final float FIRING_MOVE_SPEED = 0.7f;
 
@@ -181,7 +182,7 @@ public final class CoilBeamEffects {
     }
 
     /** ELECTRIC_ARC sparks thrown outward from a point (same particle the coils and superconductors use). */
-    private static void sparks(ClientLevel level, Vec3 at, int count) {
+    static void sparks(ClientLevel level, Vec3 at, int count) {
         for (int i = 0; i < count; i++) {
             level.addParticle(ModParticles.ELECTRIC_ARC.get(), at.x, at.y, at.z,
                     (RNG.nextDouble() - 0.5) * 0.35, RNG.nextDouble() * 0.2, (RNG.nextDouble() - 0.5) * 0.35);
@@ -199,7 +200,7 @@ public final class CoilBeamEffects {
         return p != null ? p.position() : Vec3.ZERO;
     }
 
-    private static void playAt(Vec3 pos, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+    static void playAt(Vec3 pos, net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         Minecraft.getInstance().getSoundManager().play(new SimpleSoundInstance(sound, SoundSource.PLAYERS,
                 volume, pitch, SoundInstance.createUnseededRandom(), pos.x, pos.y, pos.z));
     }
@@ -214,26 +215,32 @@ public final class CoilBeamEffects {
             if (!(level.getEntity(e.getKey()) instanceof LivingEntity shooter)) continue;
             Beam beam = e.getValue();
             Vec3 muzzle = muzzle(shooter, partialTick);
-            long flicker = gameTime;                          // new bolt shapes every tick
-            int drawn = 0;
-            for (int i = 0; i < beam.targets.length; i++) {
-                if (!(level.getEntity(beam.targets[i]) instanceof LivingEntity t) || !t.isAlive()) continue;
-                Vec3 end = t.getPosition(partialTick).add(0, t.getBbHeight() * 0.55, 0);
-                long seed = (flicker * 0x9E3779B97F4A7C15L) ^ ((long) e.getKey() << 16) ^ t.getId();
-                ElectricArcRenderer.buildBolt(out, muzzle, end, seed, 1.0f);
-                ElectricArcRenderer.buildBolt(out, muzzle, end, seed * 31 + 7, 0.45f);   // second, fainter strand
-                drawn++;
-            }
-            if (drawn == 0 && beam.sputterEnd != null) {
-                // Nothing to hit: two or three short arcs licking a few blocks ahead.
-                Random r = new Random(flicker * 0x2545F4914F6CDD1DL ^ e.getKey());
-                Vec3 reach = beam.sputterEnd.subtract(muzzle);
-                int arcs = 2 + r.nextInt(2);
-                for (int a = 0; a < arcs; a++) {
-                    double len = 0.45 + r.nextDouble() * 0.55;
-                    Vec3 jitter = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).scale(0.9);
-                    ElectricArcRenderer.buildBolt(out, muzzle, muzzle.add(reach.scale(len)).add(jitter), r.nextLong(), 0.8f);
-                }
+            drawBolts(out, muzzle, beam.targets, beam.sputterEnd, e.getKey(), partialTick, gameTime);
+        }
+    }
+
+    /** One shooter's bolts this frame: to each target, or short sputtering arcs when it has none. Shared with Coil Turrets. */
+    static void drawBolts(List<float[]> out, Vec3 muzzle, int[] targets, @Nullable Vec3 sputterEnd, long key, float partialTick, long gameTime) {
+        ClientLevel level = Minecraft.getInstance().level;
+        long flicker = gameTime;                          // new bolt shapes every tick
+        int drawn = 0;
+        for (int id : targets) {
+            if (!(level.getEntity(id) instanceof LivingEntity t) || !t.isAlive()) continue;
+            Vec3 end = t.getPosition(partialTick).add(0, t.getBbHeight() * 0.55, 0);
+            long seed = (flicker * 0x9E3779B97F4A7C15L) ^ (key << 16) ^ t.getId();
+            ElectricArcRenderer.buildBolt(out, muzzle, end, seed, 1.0f);
+            ElectricArcRenderer.buildBolt(out, muzzle, end, seed * 31 + 7, 0.45f);   // second, fainter strand
+            drawn++;
+        }
+        if (drawn == 0 && sputterEnd != null) {
+            // Nothing to hit: two or three short arcs licking a few blocks ahead.
+            Random r = new Random(flicker * 0x2545F4914F6CDD1DL ^ key);
+            Vec3 reach = sputterEnd.subtract(muzzle);
+            int arcs = 2 + r.nextInt(2);
+            for (int a = 0; a < arcs; a++) {
+                double len = 0.45 + r.nextDouble() * 0.55;
+                Vec3 jitter = new Vec3(r.nextDouble() - 0.5, r.nextDouble() - 0.5, r.nextDouble() - 0.5).scale(0.9);
+                ElectricArcRenderer.buildBolt(out, muzzle, muzzle.add(reach.scale(len)).add(jitter), r.nextLong(), 0.8f);
             }
         }
     }

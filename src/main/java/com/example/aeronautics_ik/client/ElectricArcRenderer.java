@@ -196,7 +196,7 @@ public final class ElectricArcRenderer {
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         SuperconductorField.publish(event.getPartialTick().getGameTimeDeltaPartialTick(false));
-        boolean beams = CoilBeamEffects.hasBeams();
+        boolean beams = CoilBeamEffects.hasBeams() || TurretEffects.hasBolts();
         if (STATES.isEmpty() && !beams) return;
 
         long now = System.currentTimeMillis();
@@ -223,6 +223,7 @@ public final class ElectricArcRenderer {
             float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
             List<float[]> beamSegs = new ArrayList<>(256);
             CoilBeamEffects.buildBeams(beamSegs, partialTick, gameTime);
+            TurretEffects.buildBolts(beamSegs, partialTick, gameTime);
             drawSegments(ps, vc, beamSegs);
         }
 
