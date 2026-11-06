@@ -74,7 +74,7 @@ public class HumanoidBrainControllerRenderer implements BlockEntityRenderer<Huma
         LegMesh.drawLeg(ps, buffers, level, pose, origin, joints, be.legConfig(), length,
                 LegMaterial.of(level, pos.relative(facing), LegMaterial.DEFAULT_SEGMENTS),
                 LegMaterial.of(level, pos.relative(facing.getOpposite()), LegMaterial.DEFAULT_JOINTS),
-                up, forward, forward, true);
+                up, forward, forward, true, null);
     }
 
     @Override

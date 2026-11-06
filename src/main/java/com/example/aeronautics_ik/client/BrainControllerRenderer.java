@@ -70,9 +70,13 @@ public class BrainControllerRenderer implements BlockEntityRenderer<BrainControl
         Vector3d hip = new Vector3d(0.5, 0.5, 0.5);
 
         Vector3d foot = null;
+        Vector3d sole = null;
         if (view != null && pose != null) {
+            up = pose.orientation().transformInverse(new Vector3d(view.up()));   // a climbing ship's up is its surface's
             Vector3d world = view.foot(partialTick);
             if (world != null) foot = pose.transformPositionInverse(world).sub(origin);
+            Vector3d normal = view.normal(partialTick);
+            if (normal != null) sole = pose.orientation().transformInverse(normal);
         }
         boolean following = foot != null;
         if (foot == null) {
@@ -84,7 +88,7 @@ public class BrainControllerRenderer implements BlockEntityRenderer<BrainControl
         List<Vector3d> joints = LegKinematics.chain(hip, foot, be.knees(), length, pole);
 
         LegMesh.drawLeg(ps, buffers, level, pose, origin, joints, be.legConfig(), length,
-                LegMaterial.below(level, pos), LegMaterial.above(level, pos), up, pole, outward, false);
+                LegMaterial.below(level, pos), LegMaterial.above(level, pos), up, pole, outward, false, sole);
     }
 
     /** The leg reaches well outside its block. */

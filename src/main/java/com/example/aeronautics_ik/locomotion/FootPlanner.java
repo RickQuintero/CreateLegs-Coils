@@ -67,22 +67,64 @@ public final class FootPlanner {
     /** Ground under the given home spot within the leg's reach, or null if there is none. */
     @Nullable
     public static Vector3d foothold(LegSpec spec, ShipState ship, Terrain terrain, Vector3dc home) {
+        Terrain.Hit hit = footing(spec, ship, terrain, home);
+        return hit == null ? null : hit.point();
+    }
+
+    /** {@link #foothold}, with the way the surface faces. */
+    @Nullable
+    public static Terrain.Hit footing(LegSpec spec, ShipState ship, Terrain terrain, Vector3dc home) {
         Vector3d hip = hip(spec, ship);
         Vector3d up = ship.up();
         Vector3d offset = ShipState.horizontal(new Vector3d(home).sub(hip), up);
         double above = LocomotionTuning.CAST_ABOVE * spec.length();
         double below = LocomotionTuning.CAST_BELOW * spec.length();
         double comfort = spec.maxReach() * LocomotionTuning.COMFORT_REACH;
-        Vector3d reachable = null;
+        Terrain.Hit reachable = null;
         for (double pull : LocomotionTuning.PULL_IN) {
             Vector3d spot = new Vector3d(hip).fma(pull, offset);
-            Vector3d hit = terrain.raycast(new Vector3d(spot).fma(above, up), new Vector3d(spot).fma(-below, up));
+            Terrain.Hit hit = terrain.surface(new Vector3d(spot).fma(above, up), new Vector3d(spot).fma(-below, up));
             if (hit == null) continue;
-            double d = hit.distance(hip);
+            double d = hit.point().distance(hip);
             if (d <= comfort) return hit;
             if (reachable == null && d <= spec.maxReach()) reachable = hit;
         }
         return reachable;   // nothing comfortable: the first spot the leg can still reach, if any
+    }
+
+    /**
+     * Where a gripping foot goes while the ship walks: as {@link #footing}, but a surface in the way or round an edge
+     * counts too, which is how a climbing ship changes surface.
+     * <ul>
+     *   <li>Ahead: a surface the hip is heading into, at hip height (so it's a wall, not a step).</li>
+     *   <li>Round an edge: past the end of this surface, back along the far side of it. Over the top of a wall, or
+     *       down the face of a cliff.</li>
+     * </ul>
+     * Standing ships stay on the surface they're on.
+     *
+     * @param hipMotion how the hip is being driven
+     */
+    @Nullable
+    public static Terrain.Hit gripFooting(LegSpec spec, ShipState ship, Terrain terrain, Vector3dc home, Vector3dc hipMotion) {
+        Vector3d up = ship.up();
+        Vector3d heading = ShipState.horizontal(hipMotion, up);
+        if (heading.lengthSquared() < 1e-6) return footing(spec, ship, terrain, home);
+        heading.normalize();
+        Vector3d hip = hip(spec, ship);
+        double comfort = spec.maxReach() * LocomotionTuning.COMFORT_REACH;
+
+        Terrain.Hit ahead = terrain.surface(hip, new Vector3d(hip).fma(comfort, heading));
+        if (ahead != null && -ahead.normal().dot(heading) > LocomotionTuning.GRIP_FACING) return ahead;
+
+        Vector3d above = new Vector3d(home).fma(LocomotionTuning.CAST_ABOVE * spec.length(), up);
+        Vector3d below = new Vector3d(home).fma(-LocomotionTuning.CAST_BELOW * spec.length(), up);
+        if (terrain.surface(above, below) == null) {
+            Vector3d past = new Vector3d(home).fma(-spec.standHeight() - LocomotionTuning.GRIP_WRAP_DEPTH * spec.length(), up);
+            Terrain.Hit round = terrain.surface(past, new Vector3d(past).fma(-spec.length(), heading));
+            if (round != null && round.normal().dot(heading) > LocomotionTuning.GRIP_FACING
+                    && round.point().distance(hip) <= spec.maxReach()) return round;
+        }
+        return footing(spec, ship, terrain, home);
     }
 
     /** Preferred knee direction: up and out, so legs arch like a spider's instead of folding under the body. */

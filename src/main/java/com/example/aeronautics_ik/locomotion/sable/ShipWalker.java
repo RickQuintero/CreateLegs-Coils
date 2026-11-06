@@ -127,6 +127,10 @@ public final class ShipWalker {
                 Vector3d impulse = pose.orientation().transformInverse(new Vector3d(push.force())).mul(timeStep);
                 handle.applyImpulseAtPoint(point, impulse);
             }
+            if (out.hold().lengthSquared() > 0) {
+                handle.applyImpulseAtPoint(pose.transformPositionInverse(new Vector3d(state.com)),
+                        pose.orientation().transformInverse(new Vector3d(out.hold())).mul(timeStep));
+            }
             if (out.torque().lengthSquared() > 0) {
                 handle.applyAngularImpulse(pose.orientation().transformInverse(new Vector3d(out.torque())).mul(timeStep));
             }
@@ -139,7 +143,7 @@ public final class ShipWalker {
     /** Sends every leg's foot (and the debug picture) to the players who can see the ship. */
     private void sync(ServerSubLevel ship, ShipState state) {
         List<LegSyncPacket.LegData> data = new ArrayList<>();
-        Vector3d up = state.up();
+        Vector3d up = locomotion.framed(state).up();
         double weight = locomotion.weight();
         var loads = locomotion.loads();
         var required = locomotion.requiredPower();
@@ -153,7 +157,7 @@ public final class ShipWalker {
             data.add(new LegSyncPacket.LegData((BlockPos) leg.key, (float) leg.spec.length(), foot,
                     leg.stepping, leg.supporting(hip), (float) leg.need, leg.home, leg.foothold, step,
                     weight > 0 ? (float) (loads.getOrDefault(leg.key, 0.0) / weight) : 0f,
-                    (float) (double) required.getOrDefault(leg.key, 0.0)));
+                    (float) (double) required.getOrDefault(leg.key, 0.0), leg.spec.grip() ? leg.footNormal() : null));
         }
         LegSyncPacket packet = new LegSyncPacket(data, new Vector3d(state.com), locomotion.balancePoint(),
                 (float) locomotion.pace(), locomotion.drive().active(), (float) locomotion.strain(), up, (float) state.mass);

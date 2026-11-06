@@ -36,7 +36,9 @@ public final class ClientLegs {
 
     /**
      * @param received   the client clock ({@link #clock}) when this update arrived
-     * @param up         the ship's up, for the step arc's lift
+     * @param up         the ship's up, for the step arc's lift and the way the knees bend
+     * @param normal     the way a gripping foot's sole faces, or null for feet that lie along {@code up}
+     * @param lastNormal the sole's facing as drawn when this update arrived, turned from over one tick
      * @param correction where the foot was drawn just before this update minus where this update puts it; faded out
      *                   over {@link #CORRECTION_SECONDS}, so a step re-aimed mid-air or a late update slides instead of
      *                   jumping
@@ -44,7 +46,8 @@ public final class ClientLegs {
     public record LegView(float length, @Nullable Vector3d foot, boolean stepping, boolean supporting, float need,
                           @Nullable Vector3d home, @Nullable Vector3d foothold, @Nullable LegSyncPacket.Step step,
                           Vector3d up, double received, Vector3d correction, long time,
-                          float loadShare, float requiredPower, float shipMass) {
+                          float loadShare, float requiredPower, float shipMass,
+                          @Nullable Vector3d normal, @Nullable Vector3d lastNormal) {
 
         /** The foot now (this frame), or null if the leg has no footing. */
         @Nullable
@@ -53,6 +56,15 @@ public final class ClientLegs {
             if (at == null || correction.lengthSquared() == 0) return at;
             double seconds = Math.max(0, clock(partialTick) - received) * SECONDS_PER_TICK;
             return at.fma(Math.exp(-seconds / CORRECTION_SECONDS), correction);
+        }
+
+        /** The way the sole faces now (this frame); null for feet that lie along {@link #up}. */
+        @Nullable
+        public Vector3d normal(float partialTick) {
+            if (normal == null || lastNormal == null) return normal;
+            double t = Math.max(0, Math.min(1, clock(partialTick) - received));
+            Vector3d n = new Vector3d(lastNormal).lerp(normal, t);
+            return n.lengthSquared() < 1e-6 ? new Vector3d(normal) : n.normalize();
         }
 
         /** Where this update says the foot is now, before smoothing the correction. */
@@ -80,11 +92,11 @@ public final class ClientLegs {
         BlockPos lowest = null;
         List<BlockPos> anchors = new java.util.ArrayList<>();
         for (LegSyncPacket.LegData d : packet.legs()) {
+            LegView old = LEGS.get(d.anchor());
             LegView next = new LegView(d.length(), d.foot(), d.stepping(), d.supporting(), d.need(),
                     d.home(), d.foothold(), d.step(), packet.up(), received, new Vector3d(), now,
-                    d.loadShare(), d.requiredPower(), packet.mass());
+                    d.loadShare(), d.requiredPower(), packet.mass(), d.normal(), old == null ? null : old.normal(pt));
             // Carry on from where the foot is drawn now: the difference to the new update fades out.
-            LegView old = LEGS.get(d.anchor());
             Vector3d shown = old != null && now - old.time() <= 2 ? old.foot(pt) : null;
             Vector3d target = next.target(pt);
             if (shown != null && target != null) {

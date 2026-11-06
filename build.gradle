@@ -107,6 +107,43 @@ neoForge {
             systemProperty 'aeronautics_ik.bench', 'lopsided'
             logLevel = org.slf4j.event.Level.INFO
         }
+        // Climbing (same harness): ./gradlew runWallhold / runCeilhold, "climb" lines in run-bench/logs/latest.log
+        wallhold {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'wallhold'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        climbwall {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'climbwall'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        climbceil {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'climbceil'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        climbbig {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'climbbig'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        wallheavy {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'wallheavy'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        ceilhold {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'ceilhold'
+            logLevel = org.slf4j.event.Level.INFO
+        }
     }
 
     mods {

@@ -138,6 +138,31 @@ public final class LocomotionTuning {
     public static final double SUPPORT_DAMPING = 0.9;
     /** A single leg never pushes more than this many times its share of the ship's weight. */
     public static final double MAX_LEG_LOAD = 3.0;
+
+    /** Feet that must be gripping for a climbing ship to hold on fully; with fewer it starts to slip off. */
+    public static final int CLIMB_HOLD_FEET = 2;
+    /** Fewest legs a ship can climb on: one lifts at a time, and the rest must hold. */
+    public static final int CLIMB_MIN_LEGS = 4;
+    /** How fast the climbing frame turns toward the surface under the feet (degrees per second). */
+    public static final double CLIMB_TURN_DEG = 30;
+    /** The frame waits for the body once it's this far ahead of it (degrees). */
+    public static final double CLIMB_LEAD_DEG = 12;
+    /** The frame is rounding a corner while the feet's surfaces are this far from it (degrees). */
+    public static final double CLIMB_CORNER_DEG = 8;
+    /** Pace while rounding a corner: a long-legged ship walks fast, and the frame turns at a fixed rate. */
+    public static final double CLIMB_CORNER_PACE = 0.25;
+    /** Within this of world up with every foot on level ground, the ship is simply walking again (degrees). */
+    public static final double CLIMB_END_DEG = 1;
+    /** How squarely a surface must face the heading for a gripping foot to take it (cosine). */
+    public static final double GRIP_FACING = 0.5;
+    /** How far past an edge's surface a foot looks round it, as a share of the leg's length. */
+    public static final double GRIP_WRAP_DEPTH = 0.15;
+    /** How fast the hold learns its correction (1/s²): about critically damped against IDLE_TRACTION_RATE. */
+    public static final double CLIMB_TRIM_RATE = 0.5;
+    /** The largest correction the hold may learn, as a share of gravity. */
+    public static final double CLIMB_TRIM_MAX = 0.1;
+    /** Faster than this (blocks/s) isn't a creep: Sable reports velocity spikes when a ship is placed or woken. */
+    public static final double CLIMB_TRIM_MAX_SPEED = 0.5;
     /** How quickly planted feet pull the body toward the commanded velocity (per second). */
     public static final double TRACTION_RATE = 4.0;
     /** Same, with no Locomotion Core: feet only resist drifting, so coils and propellers can still move the ship. */

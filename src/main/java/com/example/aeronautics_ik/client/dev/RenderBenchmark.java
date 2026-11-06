@@ -122,6 +122,23 @@ public final class RenderBenchmark {
             planLongRange();
             return;
         }
+        if (SUITE.equals("climbwall") || SUITE.equals("climbceil") || SUITE.equals("climbbig")) {
+            boolean big = SUITE.equals("climbbig"), roof = SUITE.equals("climbceil");
+            String cam = big ? "-90 -10 35 -90 12" : roof ? "-48 -36 14 -90 8" : "-14 -36 8 -66 0";
+            STEPS.add(new Step(SUITE + ": walking (1)", 2, l -> ClimbBench.buildWalker(l, big ? 7 : 3, big ? 24 : 8, big, roof), cam, "noon"));
+            for (int i = 2; i <= (big ? 14 : 10); i++) STEPS.add(new Step(SUITE + ": walking (" + i + ")", 2, l -> {}, cam, "noon"));
+            return;
+        }
+        if (SUITE.equals("wallhold") || SUITE.equals("ceilhold") || SUITE.equals("wallheavy")) {
+            boolean ceiling = SUITE.equals("ceilhold"), heavy = SUITE.equals("wallheavy");
+            String cam = ceiling ? "0 -19 -20 0 -15" : "10 -35 -20 0 0";
+            STEPS.add(new Step(SUITE + ": on the surface, physics paused", 2, l -> ClimbBench.build(l, ceiling, heavy), cam, "noon"));
+            STEPS.add(new Step(SUITE + ": physics on, gripping (1)", 2, l -> command(l.getServer(), "sable paused false"), cam, "noon"));
+            STEPS.add(new Step(SUITE + ": gripping (2)", 2, l -> {}, cam, "noon"));
+            STEPS.add(new Step(SUITE + ": gripping (3)", 2, l -> {}, cam, "noon"));
+            STEPS.add(new Step(SUITE + ": grip released", 2, l -> ClimbBench.release(), cam, "noon"));
+            return;
+        }
         if (SUITE.equals("lopsided")) {
             // A castle with a solid netherite tower over one side: power 1, then the readout's power on the
             // overloaded legs only; the screen opened on one of them; foot light sampled old and new way.
@@ -354,6 +371,11 @@ public final class RenderBenchmark {
     }
 
     /** Every leg whose readout says it needs more than its power gets about 1.2x what it needs (like the screen says). */
+    private static boolean climbSuite() {
+        return SUITE.equals("wallhold") || SUITE.equals("ceilhold") || SUITE.equals("wallheavy")
+                || SUITE.equals("climbwall") || SUITE.equals("climbceil") || SUITE.equals("climbbig");
+    }
+
     private static void applySuggestedPower(ServerLevel l) {
         for (var e : com.example.aeronautics_ik.locomotion.sable.ShipWalker.all().entrySet()) {
             var loco = e.getValue().locomotion();
@@ -617,6 +639,11 @@ public final class RenderBenchmark {
                 && (STEPS.get(step).name.contains("ship") || !SUITE.equals("legs")) && (timer % (SUITE.equals("sit") ? 10 : 20) == 0 || (SUITE.equals("shadows") && step == 0 && timer < 60 && timer % 2 == 0))) {
             int t = timer;
             server.execute(() -> logWalkers(t));
+        }
+        if (climbSuite() && timer > 0) {
+            int t = timer;
+            String name = STEPS.get(step).name;
+            server.execute(() -> ClimbBench.tick(t, name.substring(name.indexOf(' ') + 1).replace(' ', '_')));
         }
         if (SUITE.equals("renderreach") && timer > 0 && step < 2) {
             int t = timer;

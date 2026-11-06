@@ -27,10 +27,11 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
     /**
      * One leg. Foot, home and foothold are world positions; foot and foothold may be null (no footing). While
      * stepping, {@code step} is the step itself, so clients can move the foot along it smoothly between updates.
+     * {@code normal} is the way a gripping foot's sole faces; null for other feet, which lie flat along {@code up}.
      */
     public record LegData(BlockPos anchor, float length, @Nullable Vector3d foot, boolean stepping, boolean supporting,
                           float need, @Nullable Vector3d home, @Nullable Vector3d foothold, @Nullable Step step,
-                          float loadShare, float requiredPower) {}
+                          float loadShare, float requiredPower, @Nullable Vector3d normal) {}
 
     /**
      * A step in progress: from, to (world), progress {@code t} (0..1), how fast it advances ({@code rate}, per
@@ -58,8 +59,9 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
                 float need = buf.readFloat();
                 Step step = (flags & 32) != 0 ? new Step(readVec(buf), readVec(buf), buf.readFloat(), buf.readFloat(), buf.readFloat()) : null;
                 float loadShare = buf.readFloat(), requiredPower = buf.readFloat();
+                Vector3d normal = (flags & 64) != 0 ? readVec(buf) : null;
                 legs.add(new LegData(anchor, length, foot, (flags & 8) != 0, (flags & 16) != 0, need, home, foothold, step,
-                        loadShare, requiredPower));
+                        loadShare, requiredPower, normal));
             }
             Vector3d com = readVec(buf);
             Vector3d balance = buf.readBoolean() ? readVec(buf) : null;
@@ -80,7 +82,8 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
                 buf.writeLong(leg.anchor().asLong());
                 buf.writeFloat(leg.length());
                 int flags = (leg.foot() != null ? 1 : 0) | (leg.home() != null ? 2 : 0) | (leg.foothold() != null ? 4 : 0)
-                        | (leg.stepping() ? 8 : 0) | (leg.supporting() ? 16 : 0) | (leg.step() != null ? 32 : 0);
+                        | (leg.stepping() ? 8 : 0) | (leg.supporting() ? 16 : 0) | (leg.step() != null ? 32 : 0)
+                        | (leg.normal() != null ? 64 : 0);
                 buf.writeByte(flags);
                 if (leg.foot() != null) writeVec(buf, leg.foot());
                 if (leg.home() != null) writeVec(buf, leg.home());
@@ -95,6 +98,7 @@ public record LegSyncPacket(List<LegData> legs, Vector3d com, @Nullable Vector3d
                 }
                 buf.writeFloat(leg.loadShare());
                 buf.writeFloat(leg.requiredPower());
+                if (leg.normal() != null) writeVec(buf, leg.normal());
             }
             writeVec(buf, p.com());
             buf.writeBoolean(p.balancePoint() != null);

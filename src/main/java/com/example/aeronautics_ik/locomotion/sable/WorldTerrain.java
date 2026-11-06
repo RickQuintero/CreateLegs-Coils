@@ -27,11 +27,21 @@ public final class WorldTerrain implements Terrain {
     @Override
     @Nullable
     public Vector3d raycast(Vector3dc from, Vector3dc to) {
+        Hit hit = surface(from, to);
+        return hit == null ? null : hit.point();
+    }
+
+    @Override
+    @Nullable
+    public Hit surface(Vector3dc from, Vector3dc to) {
         Vec3 a = new Vec3(from.x(), from.y(), from.z());
         Vec3 b = new Vec3(to.x(), to.y(), to.z());
         if (inside(a)) return null;   // starts inside the ground: no footing from here
         BlockHitResult hit = BlockGetter.traverseBlocks(a, b, this, (self, pos) -> self.clip(pos, a, b), self -> null);
-        return hit == null ? null : new Vector3d(hit.getLocation().x, hit.getLocation().y, hit.getLocation().z);
+        if (hit == null) return null;
+        var face = hit.getDirection();
+        return new Hit(new Vector3d(hit.getLocation().x, hit.getLocation().y, hit.getLocation().z),
+                new Vector3d(face.getStepX(), face.getStepY(), face.getStepZ()));
     }
 
     @Nullable

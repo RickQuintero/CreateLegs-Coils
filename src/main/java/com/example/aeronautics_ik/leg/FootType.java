@@ -7,7 +7,9 @@ public enum FootType {
     /** A flat pad (insect) or a sole pointing forward (humanoid). The default. */
     CUBE,
     /** Two long bars crossed in an X: a simple claw. */
-    CLAW;
+    CLAW,
+    /** Talons that bite into a surface: a ship with these on all its legs can climb walls and ceilings. */
+    GRIP;
 
     private static final FootType[] VALUES = values();
 

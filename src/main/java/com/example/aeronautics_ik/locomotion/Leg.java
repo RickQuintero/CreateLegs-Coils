@@ -14,9 +14,12 @@ public final class Leg {
     public LegSpec spec;
 
     @Nullable public Vector3d planted;     // foot on the ground; null while it has no footing
+    @Nullable public Vector3d plantedNormal;   // the way the surface under it faces
     public boolean stepping;
     public final Vector3d stepFrom = new Vector3d();
     public final Vector3d stepTo = new Vector3d();
+    public final Vector3d stepFromNormal = new Vector3d(0, 1, 0);
+    public final Vector3d stepToNormal = new Vector3d(0, 1, 0);
     public double stepT;                   // 0 → 1 over the step
     public double stepSeconds;
     /**
@@ -28,6 +31,7 @@ public final class Leg {
     // Last planning results, kept for debugging and syncing.
     @Nullable public Vector3d home;        // ideal rest spot (before terrain)
     @Nullable public Vector3d foothold;    // where it would put its foot now
+    @Nullable public Vector3d footholdNormal;
     public double need;                    // drift ÷ trigger; ≥ 1 means it wants to step
 
     public Leg(Object key, LegSpec spec) {
@@ -39,14 +43,18 @@ public final class Leg {
     public Leg copy() {
         Leg c = new Leg(key, spec);
         c.planted = planted == null ? null : new Vector3d(planted);
+        c.plantedNormal = plantedNormal == null ? null : new Vector3d(plantedNormal);
         c.stepping = stepping;
         c.stepFrom.set(stepFrom);
         c.stepTo.set(stepTo);
+        c.stepFromNormal.set(stepFromNormal);
+        c.stepToNormal.set(stepToNormal);
         c.stepT = stepT;
         c.stepSeconds = stepSeconds;
         c.sway.set(sway);
         c.home = home == null ? null : new Vector3d(home);
         c.foothold = foothold == null ? null : new Vector3d(foothold);
+        c.footholdNormal = footholdNormal == null ? null : new Vector3d(footholdNormal);
         c.need = need;
         return c;
     }
@@ -56,6 +64,15 @@ public final class Leg {
     public Vector3d foot(Vector3dc up) {
         if (stepping) return arc(stepFrom, stepTo, stepT, spec.stepHeight(), up);
         return planted == null ? null : new Vector3d(planted);
+    }
+
+    /** The way the foot's sole faces right now: its surface's normal, turning from one to the next along a step. */
+    @Nullable
+    public Vector3d footNormal() {
+        if (!stepping) return plantedNormal == null ? null : new Vector3d(plantedNormal);
+        double t = stepT * stepT * (3 - 2 * stepT);
+        Vector3d n = new Vector3d(stepFromNormal).lerp(stepToNormal, t);
+        return n.lengthSquared() < 1e-6 ? new Vector3d(stepToNormal) : n.normalize();
     }
 
     /**

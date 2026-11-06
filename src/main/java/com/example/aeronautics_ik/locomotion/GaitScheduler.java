@@ -64,11 +64,11 @@ public final class GaitScheduler {
 
     /**
      * The step groups. Four or more legs: two groups, alternating as you go around the centre of mass (in the ship's
-     * own frame, so the split never changes while the ship turns). Fewer: one leg per group.
+     * own frame, so the split never changes while the ship turns). Fewer, or climbing: one leg per group.
      */
     public static List<List<Leg>> groups(List<Leg> legs, ShipState ship) {
         List<List<Leg>> groups = new ArrayList<>();
-        if (legs.size() < 4) {
+        if (legs.size() < 4 || ship.climbing) {   // climbing: one foot off the surface at a time
             for (Leg leg : legs) groups.add(List.of(leg));
             return groups;
         }
@@ -147,7 +147,7 @@ public final class GaitScheduler {
             if (next.contains(other) || lift.contains(other)) continue;
             if (other.supporting(FootPlanner.hip(other.spec, ship))) staying.add(other.planted);
         }
-        if (!isBalanced(staying, ship.com, up, margin, meanLength)) {
+        if (!ship.climbing && !isBalanced(staying, ship.com, up, margin, meanLength)) {
             return new Plan(lift, next);   // wait for the weight shift; nobody jumps ahead
         }
         for (Leg leg : next) {

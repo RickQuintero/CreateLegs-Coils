@@ -1,6 +1,8 @@
 package com.example.aeronautics_ik.locomotion;
 
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -41,6 +43,10 @@ public final class Locomotion {
     private boolean sitRequested;
     private double hullBottom = Double.NaN;                     // lowest point of the ship along up (world), if known
     private double crouch;                                      // 0 standing … 1 sitting
+    private volatile Vector3d climbUp;                          // the surface's up while climbing; null = against gravity
+    private boolean climbForced;                                // set from outside (development): no following the feet
+    private boolean cornering;                                  // the frame is turning to a new surface
+    private volatile Vector3d holdTrim = new Vector3d();        // learned correction to the hold, blocks/s²
 
     /** Adds legs for new anchors, drops legs whose anchor is gone, and updates changed ones. */
     public void setLegs(Map<Object, LegSpec> specs) {
@@ -70,8 +76,81 @@ public final class Locomotion {
      *                   ground; NaN if unknown (legs then fold to a fixed share of their length)
      */
     public void setSitting(boolean sitting, double hullBottom) {
-        this.sitRequested = sitting;
+        this.sitRequested = sitting && climbUp == null;   // no sitting on a wall
         this.hullBottom = hullBottom;
+    }
+
+    /**
+     * Walk on a surface whose up isn't against gravity, or null for normal walking. Everything here plans in terms of
+     * {@link ShipState#up()}, so the ship is given a virtual gravity pointing into the surface and treats it as a floor.
+     * {@link SupportController.Output#hold} then makes up the difference from real gravity, through the feet.
+     */
+    public void setClimbUp(@Nullable Vector3dc up) {
+        climbForced = up != null;
+        if (up == null) letGo();
+        else climbUp = new Vector3d(up).normalize();
+    }
+
+    /** Off the surface: the feet on it are no floor to stand on under real gravity. */
+    private void letGo() {
+        if (climbUp == null) return;
+        climbUp = null;
+        for (Leg leg : legs.values()) {
+            leg.planted = null;
+            leg.stepping = false;
+        }
+        committed = List.of();
+        snapshot = legs.values().stream().map(Leg::copy).toList();
+    }
+
+    /** Follows the surfaces under the feet, for a ship that can climb. Every other ship never leaves this at null. */
+    private void updateClimbFrame(ShipState real, double dt) {
+        cornering = false;
+        if (climbForced) return;
+        if (!ClimbFrame.able(legs.values())) {
+            letGo();
+            return;
+        }
+        Vector3d wanted = ClimbFrame.wanted(legs.values());
+        if (wanted == null) {
+            letGo();
+            return;
+        }
+        Vector3d worldUp = real.up();
+        Vector3d current = climbUp == null ? worldUp : climbUp;
+        cornering = wanted.lengthSquared() > 0 && current.angle(wanted) > Math.toRadians(LocomotionTuning.CLIMB_CORNER_DEG);
+        climbUp = ClimbFrame.step(current, wanted, real.shipUp(), worldUp, dt);
+    }
+
+    /** The ship as the legs see it: under the virtual gravity while climbing. */
+    public ShipState framed(ShipState ship) {
+        Vector3d c = climbUp;
+        return c == null || ship.g() < 1e-9 ? ship : ship.climbing(new Vector3d(c).mul(-ship.g()));
+    }
+
+    /** What the gripping feet must add so the ship feels virtual gravity, not real; less with too few feet holding. */
+    private Vector3d hold(ShipState real, ShipState framed, int feet) {
+        double share = Math.min(1, (double) feet / LocomotionTuning.CLIMB_HOLD_FEET);
+        return new Vector3d(framed.gravity).sub(real.gravity).add(holdTrim).mul(real.mass * share);
+    }
+
+    /**
+     * Stops a standing ship creeping along the surface. In Sable a hold against gravity moves the ship slightly while
+     * the physics velocity reads zero: on a wall, 0.13 blocks/s whatever the mass. (On the ground and along a surface's
+     * normal the height spring absorbs the same effect.) Traction can't see it, so this measures the motion the game
+     * tick sees, from the pose, and learns the correction.
+     */
+    private void learnHold(ShipState real, ShipState framed, double dt) {
+        Vector3d creep = ShipState.horizontal(real.velocity, framed.up());
+        if (drive.active() || creep.length() > LocomotionTuning.CLIMB_TRIM_MAX_SPEED) return;   // moving, or a one-tick spike
+        Vector3d trim = new Vector3d(holdTrim).fma(-LocomotionTuning.CLIMB_TRIM_RATE * dt, creep);
+        double max = LocomotionTuning.CLIMB_TRIM_MAX * real.g();
+        holdTrim = trim.length() > max ? trim.normalize(max) : trim;
+    }
+
+    /** The correction the hold has learned, as a share of gravity (see {@link #learnHold}). */
+    public double holdTrimShare(ShipState real) {
+        return real.g() > 0 ? holdTrim.length() / real.g() : 0;
     }
 
     /** 0 standing … 1 fully sitting. */
@@ -131,7 +210,11 @@ public final class Locomotion {
     }
 
     /** Plan one game tick: footholds, which legs lift, and step progress. */
-    public void tick(ShipState ship, Terrain terrain, double dt) {
+    public void tick(ShipState real, Terrain terrain, double dt) {
+        updateClimbFrame(real, dt);
+        ShipState ship = framed(real);
+        if (ship != real) learnHold(real, ship, dt);
+        else holdTrim = new Vector3d();
         Vector3d up = ship.up();
         updatePosture(ship, dt);
         List<Leg> all = new ArrayList<>(legs.values());
@@ -142,32 +225,49 @@ public final class Locomotion {
         Vector3d sway = swayOrigin == null ? new Vector3d() : ShipState.horizontal(new Vector3d(ship.com).sub(swayOrigin), up);
 
         Drive d = drive;
+        boolean climbable = !climbForced && ClimbFrame.able(all);
         for (Leg leg : all) {
             if (committed.contains(leg)) leg.sway.set(sway);   // frozen once it lifts, cleared when it lands
             else if (!leg.stepping) leg.sway.zero();
-            leg.home = FootPlanner.home(leg.spec, ship, intendedHipVelocity(leg, ship, d)).sub(leg.sway);
-            leg.foothold = FootPlanner.foothold(leg.spec, ship, terrain, leg.home);
+            Vector3d motion = intendedHipVelocity(leg, ship, d);
+            leg.home = FootPlanner.home(leg.spec, ship, motion).sub(leg.sway);
+            Terrain.Hit hold = climbable
+                    ? FootPlanner.gripFooting(leg.spec, ship, terrain, leg.home, d.active() ? motion : new Vector3d())
+                    : FootPlanner.footing(leg.spec, ship, terrain, leg.home);
+            leg.foothold = hold == null ? null : hold.point();
+            leg.footholdNormal = hold == null ? null : hold.normal();
             Vector3d hip = FootPlanner.hip(leg.spec, ship);
             if (leg.stepping) continue;
             if (leg.planted == null) {
                 // First touch: grab the ground at the leg's rest spot, not led by the hip's motion. The motion can't be
                 // trusted yet (Sable reports a velocity spike the tick a ship is assembled), and a foot planted where a
                 // spike pointed stayed there: under the other hip, legs crossed.
-                Vector3d rest = FootPlanner.foothold(leg.spec, ship, terrain, FootPlanner.home(leg.spec, ship, new Vector3d()));
-                if (rest != null) leg.planted = rest;
-                else if (leg.foothold != null) leg.planted = new Vector3d(leg.foothold);
+                Terrain.Hit rest = FootPlanner.footing(leg.spec, ship, terrain, FootPlanner.home(leg.spec, ship, new Vector3d()));
+                if (rest != null) {
+                    leg.planted = rest.point();
+                    leg.plantedNormal = rest.normal();
+                } else if (leg.foothold != null) {
+                    leg.planted = new Vector3d(leg.foothold);
+                    leg.plantedNormal = leg.footholdNormal;
+                }
             } else if (leg.foothold == null && leg.planted.distance(hip) > leg.spec.maxReach()) {
                 leg.planted = null;                                                   // lifted off: no ground in reach
             }
         }
 
         double speed = ShipState.horizontal(ship.velocity, up).length();
-        GaitScheduler.Plan plan = GaitScheduler.plan(all, ship, committed);
+        // A gripping ship with a foot off the edge of what it's on: it holds on and moves that foot, not waiting for a
+        // weight shift that can't come. It only happens rounding an edge; flat ground never gets here.
+        boolean atEdge = climbable && !ship.climbing && all.stream().anyMatch(l -> l.planted == null);
+        ShipState gait = atEdge ? ship.climbing(ship.gravity) : ship;
+        GaitScheduler.Plan plan = GaitScheduler.plan(all, gait, committed);
         committed = plan.waiting();
         for (Leg leg : plan.lift()) {
             leg.stepping = true;
             leg.stepFrom.set(leg.planted);
             leg.stepTo.set(leg.foothold);
+            if (leg.plantedNormal != null) leg.stepFromNormal.set(leg.plantedNormal);
+            if (leg.footholdNormal != null) leg.stepToNormal.set(leg.footholdNormal);
             leg.stepT = 0;
             double seconds = LocomotionTuning.STEP_TIME_BASE + LocomotionTuning.STEP_TIME_PER_BLOCK * leg.spec.length();
             leg.stepSeconds = Math.max(LocomotionTuning.STEP_TIME_MIN, seconds / (1 + speed / leg.spec.length()));
@@ -177,15 +277,17 @@ public final class Locomotion {
             if (!leg.stepping) continue;
             if (leg.foothold != null && leg.foothold.distance(leg.stepTo) > LocomotionTuning.STEP_RETARGET) {
                 leg.stepTo.set(leg.foothold);   // follow the target while turning or speeding up
+                if (leg.footholdNormal != null) leg.stepToNormal.set(leg.footholdNormal);
             }
             leg.stepT = Math.min(1, leg.stepT + dt / leg.stepSeconds);
             if (leg.stepT >= 1) {
                 leg.stepping = false;
                 leg.planted = new Vector3d(leg.stepTo);
+                leg.plantedNormal = new Vector3d(leg.stepToNormal);
             }
         }
-        updateBalancePoint(all, ship);
-        updatePace(all, ship);
+        updateBalancePoint(all, gait);
+        updatePace(all, gait);
         snapshot = all.stream().map(Leg::copy).toList();   // the physics thread reads copies
     }
 
@@ -232,6 +334,7 @@ public final class Locomotion {
     private void updateBalancePoint(List<Leg> all, ShipState ship) {
         balancePoint = null;
         if (all.size() <= LocomotionTuning.DYNAMIC_MAX_LEGS) return;   // steps dynamically: no swaying
+        if (ship.climbing) return;                                     // held by grip: nothing to tip over
         boolean anyStepping = all.stream().anyMatch(l -> l.stepping);
         // While a group waits, or is about to want a step: shift over the feet that will stay down when it lifts.
         // While stepping with three or more feet down (a crawl): keep the body inside them. A trot's two-foot swing
@@ -302,7 +405,8 @@ public final class Locomotion {
                 / (LocomotionTuning.PACE_STOP_NEED - LocomotionTuning.PACE_FULL_NEED);
         target = Math.max(0, Math.min(1, target));
         if (!committed.isEmpty()) target = 0;   // a group is waiting for the weight shift: pause, shift, step, go on
-        if (anyStepping && all.size() > 2 && down.size() >= 3) {
+        if (cornering) target = Math.min(target, LocomotionTuning.CLIMB_CORNER_PACE);   // give the body time to turn
+        if (anyStepping && all.size() > 2 && down.size() >= 3 && !ship.climbing) {
             double margin = LocomotionTuning.BALANCE_MARGIN * meanLength;
             target *= Math.max(0, Math.min(1, balanceDepth / margin));
         }
@@ -325,10 +429,12 @@ public final class Locomotion {
     }
 
     /** Forces for this physics step, from the latest plan. Safe to call from the physics thread. */
-    public SupportController.Output forces(ShipState ship, double dt) {
+    public SupportController.Output forces(ShipState real, double dt) {
+        ShipState ship = framed(real);
         List<Leg> current = snapshot;
         SupportController.Output out = current.isEmpty() ? SupportController.Output.NOTHING
                 : SupportController.compute(current, ship, drive, pace, balancePoint, dt);
+        if (ship != real) out = out.withHold(hold(real, ship, out.supporting()));
         strain = Math.max(out.strain(), strain);   // held until the next tick reads it
         Map<Object, Double> l = new HashMap<>();
         Vector3d up = ship.up();

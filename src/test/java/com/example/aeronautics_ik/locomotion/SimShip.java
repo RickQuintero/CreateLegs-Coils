@@ -22,6 +22,8 @@ final class SimShip implements ShipState.Pose {
     final Quaterniond rot = new Quaterniond();
     final Vector3d vel = new Vector3d();
     final Vector3d angVel = new Vector3d(); // world
+    /** Motion of the pose that the body's velocity doesn't show, as Sable has under a hold against gravity. */
+    final Vector3d unseenDrift = new Vector3d();
     /** Ground under the hull, for contact (null = only the legs ever touch anything). */
     DoubleBinaryOperator ground;
 
@@ -53,8 +55,14 @@ final class SimShip implements ShipState.Pose {
         return new ShipState(this, pos, vel, spin, mass, world, GRAVITY);
     }
 
+    /** The state the game tick sees: velocity measured from the pose, so it includes {@link #unseenDrift}. */
+    ShipState tickState() {
+        ShipState s = state();
+        return new ShipState(this, s.com, new Vector3d(vel).add(unseenDrift), s.angularVelocity, mass, s.inertia, GRAVITY);
+    }
+
     void step(SupportController.Output out, double dt) {
-        Vector3d force = new Vector3d(GRAVITY).mul(mass);
+        Vector3d force = new Vector3d(GRAVITY).mul(mass).add(out.hold());
         Vector3d torque = new Vector3d(out.torque());
         for (SupportController.Push p : out.pushes()) {
             force.add(p.force());
@@ -68,7 +76,7 @@ final class SimShip implements ShipState.Pose {
         Vector3d lb = new Vector3d(wb).mul(inertia);
         Vector3d tl = rot.transformInverse(torque).sub(new Vector3d(wb).cross(lb)).div(inertia);
         angVel.fma(dt, rot.transform(tl));
-        pos.fma(dt, vel);
+        pos.fma(dt, vel).fma(dt, unseenDrift);
         // JOML's integrate applies the spin in world axes (q' = dq·q), which is what angVel is in.
         rot.integrate(dt, angVel.x, angVel.y, angVel.z).normalize();
     }

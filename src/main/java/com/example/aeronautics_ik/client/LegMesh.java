@@ -41,10 +41,11 @@ public final class LegMesh {
      * @param forward which way the foot points (the leg's outward facing for insect legs, the robot's front for
      *                humanoid ones)
      * @param sole    true: the Cube foot is a sole pointing forward (humanoid); false: a square pad (insect)
+     * @param footUp  ship-local way the foot's surface faces, or null to lie along {@code up}
      */
     public static void drawLeg(PoseStack ps, MultiBufferSource buffers, Level level, @Nullable Pose3dc pose, Vector3d origin,
                                List<Vector3d> joints, LegConfig cfg, double length, LegMaterial segments, LegMaterial knees,
-                               Vector3d up, Vector3d bend, Vector3d forward, boolean sole) {
+                               Vector3d up, Vector3d bend, Vector3d forward, boolean sole, @Nullable Vector3d footUp) {
         VertexConsumer segVc = buffers.getBuffer(segments.renderType());
         int last = joints.size() - 1;
         for (int i = 0; i < last; i++) {
@@ -63,7 +64,10 @@ public final class LegMesh {
             axis.normalize(w * 1.35 / 2);
             strut(ps, kneeVc, knees, new Vector3d(k).sub(axis), new Vector3d(k).add(axis), w * 1.35, along, light(level, pose, origin, k, k));
         }
-        foot(ps, kneeVc, knees, cfg.foot(), joints.get(last), cfg.footScale(length), up, forward, sole, light(level, pose, origin, joints.get(last), joints.get(last)));
+        // Lit from just off the surface it's on: a foot on a ceiling isn't lit by the dark block above it.
+        Vector3d tip = joints.get(last);
+        Vector3d lit = footUp == null ? tip : new Vector3d(tip).fma(0.3, footUp);
+        foot(ps, kneeVc, knees, cfg.foot(), tip, cfg.footScale(length), footUp == null ? up : footUp, forward, sole, light(level, pose, origin, lit, lit));
     }
 
     /** The foot on the IK endpoint {@code tip}, resting on the ground below it. */
@@ -84,6 +88,19 @@ public final class LegMesh {
                 } else {
                     // The original square pad.
                     strut(ps, vc, mat, tip, new Vector3d(tip).fma(base * 0.6, up), base * 2.2, fwd, light);
+                }
+            }
+            case GRIP -> {
+                // A palm on the ankle, and four talons arching out from it and biting into the surface.
+                strut(ps, vc, mat, tip, new Vector3d(tip).fma(base * 0.55, up), base * 1.5, fwd, light);
+                Vector3d right = new Vector3d(fwd).cross(up).normalize();
+                for (int i = 0; i < 4; i++) {
+                    Vector3d d = new Vector3d(fwd).mul(i < 2 ? 1 : -1).fma(i % 2 == 0 ? 1 : -1, right).normalize();
+                    Vector3d root = new Vector3d(tip).fma(base * 0.5, d).fma(base * 0.4, up);
+                    Vector3d knuckle = new Vector3d(tip).fma(base * 1.5, d).fma(base * 0.75, up);
+                    Vector3d point = new Vector3d(tip).fma(base * 2.1, d).fma(-base * 0.2, up);
+                    box(ps, vc, mat, root, knuckle, base * 0.5, base * 0.5, up, light);
+                    box(ps, vc, mat, knuckle, point, base * 0.32, base * 0.32, up, light);
                 }
             }
             case CLAW -> {

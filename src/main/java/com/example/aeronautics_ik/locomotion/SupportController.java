@@ -43,9 +43,19 @@ public final class SupportController {
     /**
      * @param strain how hard balancing is: 1 means the legs give all the steadying they're allowed to and it isn't
      *               enough, or the ship is tilted to the safe limit. Ordinary walking stays well below.
+     * @param hold   force at the centre of mass from feet gripping a surface (see {@link Locomotion#setClimbUp});
+     *               zero unless climbing
      */
-    public record Output(List<Push> pushes, Vector3d torque, int supporting, double strain) {
+    public record Output(List<Push> pushes, Vector3d torque, int supporting, double strain, Vector3d hold) {
         public static final Output NOTHING = new Output(List.of(), new Vector3d(), 0, 0);
+
+        public Output(List<Push> pushes, Vector3d torque, int supporting, double strain) {
+            this(pushes, torque, supporting, strain, new Vector3d());
+        }
+
+        public Output withHold(Vector3d hold) {
+            return new Output(pushes, torque, supporting, strain, hold);
+        }
     }
 
     /**

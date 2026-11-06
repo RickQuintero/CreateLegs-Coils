@@ -31,9 +31,15 @@ public final class ShipState {
      */
     public final Matrix3d inertia;
     public final Vector3d gravity;           // world, blocks/s² (Sable's default is (0, -11, 0))
+    public final boolean climbing;           // gravity here is a surface's pull, held by gripping feet
 
     public ShipState(Pose pose, Vector3dc com, Vector3dc velocity, Vector3dc angularVelocity,
                      double mass, Matrix3dc inertia, Vector3dc gravity) {
+        this(pose, com, velocity, angularVelocity, mass, inertia, gravity, false);
+    }
+
+    private ShipState(Pose pose, Vector3dc com, Vector3dc velocity, Vector3dc angularVelocity,
+                      double mass, Matrix3dc inertia, Vector3dc gravity, boolean climbing) {
         this.pose = pose;
         this.com = new Vector3d(com);
         this.velocity = new Vector3d(velocity);
@@ -41,6 +47,12 @@ public final class ShipState {
         this.mass = mass;
         this.inertia = new Matrix3d(inertia);
         this.gravity = new Vector3d(gravity);
+        this.climbing = climbing;
+    }
+
+    /** The same ship climbing: pulled toward the surface it walks on instead of down. */
+    public ShipState climbing(Vector3dc g) {
+        return new ShipState(pose, com, velocity, angularVelocity, mass, inertia, g, true);
     }
 
     /** World "up": against gravity. */
