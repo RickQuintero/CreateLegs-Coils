@@ -145,8 +145,10 @@ public final class LocomotionTuning {
     public static final int CLIMB_MIN_LEGS = 4;
     /** How fast the climbing frame turns toward the surface under the feet (degrees per second). */
     public static final double CLIMB_TURN_DEG = 30;
-    /** The frame waits for the body once it's this far ahead of it (degrees). */
-    public static final double CLIMB_LEAD_DEG = 12;
+    /** A foot's pad, as a share of the leg's length: how far round a foothold the ground is checked for a lip. */
+    public static final double FOOT_PAD = 0.15;
+    /** Ground around a foothold may differ in height by this much (blocks) and still count as flat. */
+    public static final double FOOT_FLAT_TOLERANCE = 0.3;
     /** The frame is rounding a corner while the feet's surfaces are this far from it (degrees). */
     public static final double CLIMB_CORNER_DEG = 8;
     /** Pace while rounding a corner: a long-legged ship walks fast, and the frame turns at a fixed rate. */
@@ -227,6 +229,23 @@ public final class LocomotionTuning {
     public static final double PACE_STOP_NEED = 1.8;
     /** Fraction of the way to the new pace taken each tick. */
     public static final double PACE_SMOOTHING = 0.3;
+    /**
+     * Grip ships (every leg with a Grip foot) walk at most as fast as legs this long. Speed grows with leg length, so
+     * a 24-block-leg ship at half drive reached a lip at 14 blocks/s, far faster than its feet could place themselves.
+     */
+    public static final double GRIP_SPEED_LEG_CAP = 8;
+    /** A grip ship past this tilt (degrees) lets go of its surface and falls back onto it, rather than hang upside down. */
+    public static final double GRIP_RELEASE_TILT_DEG = 120;
+    /**
+     * Grip ships: when the centre of mass is within this share of a balance margin of the feet's edge, the pace drops
+     * at once (a lip is ahead) rather than over the smoothing.
+     */
+    public static final double LIP_BRAKE = 0.5;
+
+    /** Walking speed (blocks/s) for a drive (0..1) on legs of this mean length; grip ships' legs count as at most the cap. */
+    public static double walkSpeed(double driveSpeed, double meanLength, boolean gripShip) {
+        return driveSpeed * WALK_SPEED * (gripShip ? Math.min(meanLength, GRIP_SPEED_LEG_CAP) : meanLength);
+    }
 
     // ── Weight shift: move the body over the feet that will stay down ───────
 

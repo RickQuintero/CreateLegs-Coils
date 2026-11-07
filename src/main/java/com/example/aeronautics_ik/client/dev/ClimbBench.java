@@ -66,6 +66,73 @@ final class ClimbBench {
         surfaceUp = ceiling ? new Vector3d(0, -1, 0) : new Vector3d(-1, 0, 0);
     }
 
+    /**
+     * The same walker as {@link #buildWalker}, on a plateau: it starts on top and walks off the far edge, down a drop
+     * of {@code drop} blocks onto the lower ground. Walks toward +z, like the walls.
+     */
+    static void buildLedge(ServerLevel l, int half, int leg, boolean heavy, int drop) {
+        buildLedge(l, half, leg, heavy, drop, 0);
+    }
+
+    /**
+     * As above; with {@code terrace} > 0 the ground beyond the edge steps down one block every {@code terrace} blocks,
+     * like the terraces of a grass hillside, instead of one drop.
+     */
+    static void buildLedge(ServerLevel l, int half, int leg, boolean heavy, int drop, int terrace) {
+        buildLedge(l, half, leg, heavy, drop, terrace, FootType.GRIP);
+    }
+
+    /** As above, with the given foot (claws, when testing feet that don't grip). */
+    static void buildLedge(ServerLevel l, int half, int leg, boolean heavy, int drop, int terrace, FootType foot) {
+        surfaceUp = null;
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        int edgeZ = half + leg + 8, width = half + leg + 16;
+        int plateauTop = -60 + drop;   // the plateau's top surface, y
+        int zEnd = terrace > 0 ? edgeZ + terrace * (drop + 1) : edgeZ;
+        for (int x = -width; x <= width; x++)
+            for (int z = -width; z <= zEnd; z++) {
+                int top = plateauTop;
+                if (z > edgeZ) top = terrace > 0 ? Math.max(-60, plateauTop - 1 - (z - edgeZ - 1) / terrace) : -60;
+                for (int y = -61; y < top; y++) l.setBlock(new BlockPos(x, y, z), stone, Block.UPDATE_CLIENTS);
+            }
+
+        placeShip(l, half, leg, heavy, foot, plateauTop);
+    }
+
+
+    /** The walker itself, standing at {@code plateauTop} (a deck, its legs, the Gait Clock). */
+    static void placeShip(ServerLevel l, int half, int leg, boolean heavy, FootType foot, int plateauTop) {
+        int y = (int) Math.floor(plateauTop + leg * LocomotionTuning.STAND_HEIGHT);
+        int layers = heavy ? 9 : 1;
+        BlockState deck = (heavy ? Blocks.NETHERITE_BLOCK : Blocks.IRON_BLOCK).defaultBlockState();
+        for (int dx = -half; dx <= half; dx++)
+            for (int dz = -half; dz <= half; dz++)
+                for (int dy = 0; dy < layers; dy++) l.setBlock(new BlockPos(dx, y + dy, dz), deck, Block.UPDATE_CLIENTS);
+        LegConfig cfg = new LegConfig(leg, 2, 0, 0, foot);
+        BlockState brain = ModBlocks.BRAIN_CONTROLLER.get().defaultBlockState();
+        int off = half / 2;
+        for (int s = -1; s <= 1; s += 2) {
+            leg(l, new BlockPos(half, y, s * off), brain.setValue(BrainControllerBlock.FACING, Direction.EAST), cfg);
+            leg(l, new BlockPos(-half, y, s * off), brain.setValue(BrainControllerBlock.FACING, Direction.WEST), cfg);
+        }
+        leg(l, new BlockPos(0, y, half), brain.setValue(BrainControllerBlock.FACING, Direction.SOUTH), cfg);
+        leg(l, new BlockPos(0, y, -half), brain.setValue(BrainControllerBlock.FACING, Direction.NORTH), cfg);
+        l.setBlock(new BlockPos(0, y + layers, 0), ModBlocks.GAIT_CLOCK.get().defaultBlockState()
+                .setValue(com.example.aeronautics_ik.block.GaitClockBlock.FACING, Direction.NORTH), Block.UPDATE_CLIENTS);
+        l.setBlock(new BlockPos(0, y + layers + 1, 0), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+        cmd(l, String.format(Locale.ROOT, "sable assemble area %d %d %d %d %d %d", -half, y, -half, half, y + layers + 1, half));
+    }
+
+    /** Flat ground with a one-block ridge across the path at z = 20, and the walker standing on the floor. */
+    static void buildRidge(ServerLevel l, int half, int leg, boolean heavy, FootType foot) {
+        surfaceUp = null;
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        int width = half + leg + 16;
+        for (int x = -width; x <= width; x++)
+            for (int z = 20; z <= 21; z++) l.setBlock(new BlockPos(x, -60, z), stone, Block.UPDATE_CLIENTS);
+        placeShip(l, half, leg, heavy, foot, -60);
+    }
+
     private static void leg(ServerLevel l, BlockPos p, BlockState controller) {
         leg(l, p, controller, new LegConfig(LEG, 1, 0, 0, FootType.CLAW));
     }

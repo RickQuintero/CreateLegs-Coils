@@ -124,7 +124,7 @@ public final class SupportController {
         double yawRate = 0;
         if (drive.active()) {
             Vector3d fwd = ShipState.horizontal(ship.pose.dirToWorld(drive.forwardLocal()), up);
-            if (fwd.lengthSquared() > 1e-9) walk = fwd.normalize().mul(pace * drive.speed() * LocomotionTuning.WALK_SPEED * meanLength);
+            if (fwd.lengthSquared() > 1e-9) walk = fwd.normalize().mul(pace * LocomotionTuning.walkSpeed(drive.speed(), meanLength, ClimbFrame.able(legs)));
             yawRate = pace * drive.turn() * LocomotionTuning.TURN_RATE;
         }
         if (balancePoint != null) {
@@ -154,6 +154,9 @@ public final class SupportController {
         Vector3d shipUp = ship.shipUp();
         Vector3d tiltAxis = new Vector3d(shipUp).cross(up);
         double tilt = Math.atan2(tiltAxis.length(), shipUp.dot(up));
+        // A grip ship that's upside down lets go of everything: its feet hold it in that pose and nothing turns it over,
+        // so it falls onto a surface and grips again. (Only forces are dropped; the feet keep their places.)
+        if (ClimbFrame.able(legs) && tilt > Math.toRadians(LocomotionTuning.GRIP_RELEASE_TILT_DEG)) return Output.NOTHING;
         // How fast the tilt changes: the horizontal part of the spin. Turning (spin about world up) never counts,
         // even while slightly tilted; damping it would fight the turn and, through the ship's own spin, wind the
         // tilt up instead of settling it.

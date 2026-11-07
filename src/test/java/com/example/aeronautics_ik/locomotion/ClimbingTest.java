@@ -217,10 +217,11 @@ class ClimbingTest {
     @Test
     void frameTurnsAtItsRateAndWaitsForTheBody() {
         Vector3d up = new Vector3d(0, 1, 0), wall = new Vector3d(-1, 0, 0);
-        Vector3d step = ClimbFrame.step(up, wall, up, up, 0.05);
+        Vector3d step = ClimbFrame.step(up, wall, up, 0.05);
         assertEquals(LocomotionTuning.CLIMB_TURN_DEG * 0.05, Math.toDegrees(step.angle(up)), 0.01);
+        // No waiting for the body: a frame leaning away from the surface still turns toward it.
         Vector3d leaning = new Vector3d(-1, 1, 0).normalize();
-        assertEquals(new Vector3d(leaning), ClimbFrame.step(leaning, wall, up, up, 0.05));
-        assertNull(ClimbFrame.step(up, up, up, up, 0.05));
+        assertTrue(ClimbFrame.step(leaning, wall, up, 0.05).angle(leaning) > 0);
+        assertNull(ClimbFrame.step(up, up, up, 0.05));
     }
 }

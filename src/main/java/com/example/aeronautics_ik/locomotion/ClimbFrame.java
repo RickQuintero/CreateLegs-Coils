@@ -39,18 +39,18 @@ final class ClimbFrame {
     }
 
     /**
-     * One tick's turn of the frame toward {@code wanted}, at most {@link LocomotionTuning#CLIMB_TURN_DEG}, and none
-     * while the body hasn't caught up: a frame running away from the body would tip it past what the legs can right.
+     * One tick's turn of the frame toward {@code wanted}, at most {@link LocomotionTuning#CLIMB_TURN_DEG}. It never waits
+     * for the body: a frame that waited would leave a ship that had rolled off its surface lying there, with the frame
+     * still pointing at the old one.
      *
      * @return the new up, or null when the ship is simply walking on level ground again
      */
     @Nullable
-    static Vector3d step(Vector3dc current, Vector3dc wanted, Vector3dc shipUp, Vector3dc worldUp, double dt) {
+    static Vector3d step(Vector3dc current, Vector3dc wanted, Vector3dc worldUp, double dt) {
         double end = Math.toRadians(LocomotionTuning.CLIMB_END_DEG);
         if (wanted.lengthSquared() == 0) return new Vector3d(current);
         if (current.angle(worldUp) < end && wanted.angle(worldUp) < end) return null;
         double angle = current.angle(wanted);
-        if (shipUp.angle(wanted) - angle > Math.toRadians(LocomotionTuning.CLIMB_LEAD_DEG)) return new Vector3d(current);
         double max = Math.toRadians(LocomotionTuning.CLIMB_TURN_DEG) * dt;
         if (angle <= max) return new Vector3d(wanted);
         Vector3d axis = new Vector3d(current).cross(wanted);

@@ -23,6 +23,7 @@
   "message.aeronautics_ik.locomotion_core_help": "Locomotion Core: its glowing arrow points the way the ship walks. Redstone behind it or on top walks forward; in front of the arrow walks backward; on the left or right turns that way. Signal strength is speed. Redstone from below makes the ship sit: it lowers itself to the ground so you can climb on, and stands up again 5 seconds after the signal stops.",
   "tooltip.aeronautics_ik.probe_mover": "Hold to see how walking ships plan their steps",
   "gui.aeronautics_ik.save": "Save",
+  "gui.aeronautics_ik.apply_all": "Apply to all legs on this ship",
   "gui.aeronautics_ik.leg_length": "Leg Length",
   "gui.aeronautics_ik.leg_length_auto": "Auto",
   "gui.aeronautics_ik.blocks": "%s blocks",

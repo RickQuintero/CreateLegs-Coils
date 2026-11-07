@@ -80,16 +80,43 @@ public final class FootPlanner {
         double above = LocomotionTuning.CAST_ABOVE * spec.length();
         double below = LocomotionTuning.CAST_BELOW * spec.length();
         double comfort = spec.maxReach() * LocomotionTuning.COMFORT_REACH;
-        Terrain.Hit reachable = null;
+        Terrain.Hit reachable = null, fallback = null;
         for (double pull : LocomotionTuning.PULL_IN) {
             Vector3d spot = new Vector3d(hip).fma(pull, offset);
             Terrain.Hit hit = terrain.surface(new Vector3d(spot).fma(above, up), new Vector3d(spot).fma(-below, up));
             if (hit == null) continue;
             double d = hit.point().distance(hip);
-            if (d <= comfort) return hit;
-            if (reachable == null && d <= spec.maxReach()) reachable = hit;
+            if (d <= comfort && reliable(spec, ship, terrain, hit)) return hit;
+            if (d <= spec.maxReach()) {
+                if (fallback == null) fallback = hit;
+                if (reachable == null && reliable(spec, ship, terrain, hit)) reachable = hit;
+            }
         }
-        return reachable;   // nothing comfortable: the first spot the leg can still reach, if any
+        // Nothing reliable within reach: keep the first spot the leg can reach, as before, rather than lose the foot.
+        return reachable != null ? reachable : fallback;
+    }
+
+    /**
+     * Whether a foothold is a reliable place to stand: the ground is flat around it, so the foot isn't balancing on a
+     * lip, a broken corner or a rough patch. It samples the ground a pad's radius away in four directions; a drop, or
+     * a height that differs by more than {@link LocomotionTuning#FOOT_FLAT_TOLERANCE}, makes the spot unreliable.
+     */
+    static boolean reliable(LegSpec spec, ShipState ship, Terrain terrain, Terrain.Hit hit) {
+        Vector3d up = ship.up();
+        Vector3d e1 = ShipState.horizontal(Math.abs(up.x) < 0.9 ? new Vector3d(1, 0, 0) : new Vector3d(0, 0, 1), up).normalize();
+        Vector3d e2 = new Vector3d(up).cross(e1);
+        double pad = LocomotionTuning.FOOT_PAD * spec.length();
+        double above = LocomotionTuning.CAST_ABOVE * spec.length();
+        double below = LocomotionTuning.CAST_BELOW * spec.length();
+        double height = hit.point().dot(up);
+        Vector3d[] dirs = {e1, new Vector3d(e1).negate(), e2, new Vector3d(e2).negate()};
+        for (Vector3d dir : dirs) {
+            Vector3d sample = new Vector3d(hit.point()).fma(pad, dir);
+            Terrain.Hit ground = terrain.surface(new Vector3d(sample).fma(above, up), new Vector3d(sample).fma(-below, up));
+            if (ground == null) return false;   // drops away: a lip
+            if (Math.abs(ground.point().dot(up) - height) > LocomotionTuning.FOOT_FLAT_TOLERANCE) return false;   // a step or rough ground
+        }
+        return true;
     }
 
     /**

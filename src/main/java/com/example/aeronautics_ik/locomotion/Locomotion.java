@@ -119,7 +119,7 @@ public final class Locomotion {
         Vector3d worldUp = real.up();
         Vector3d current = climbUp == null ? worldUp : climbUp;
         cornering = wanted.lengthSquared() > 0 && current.angle(wanted) > Math.toRadians(LocomotionTuning.CLIMB_CORNER_DEG);
-        climbUp = ClimbFrame.step(current, wanted, real.shipUp(), worldUp, dt);
+        climbUp = ClimbFrame.step(current, wanted, worldUp, dt);
     }
 
     /** The ship as the legs see it: under the virtual gravity while climbing. */
@@ -326,7 +326,7 @@ public final class Locomotion {
         meanLength /= Math.max(1, legs.size());
         Vector3d v = new Vector3d();
         Vector3d fwd = ShipState.horizontal(ship.pose.dirToWorld(d.forwardLocal()), up);
-        if (fwd.lengthSquared() > 1e-9) v.set(fwd.normalize()).mul(d.speed() * LocomotionTuning.WALK_SPEED * meanLength);
+        if (fwd.lengthSquared() > 1e-9) v.set(fwd.normalize()).mul(LocomotionTuning.walkSpeed(d.speed(), meanLength, ClimbFrame.able(legs.values())));
         double yaw = d.turn() * LocomotionTuning.TURN_RATE;
         return v.add(new Vector3d(up).mul(yaw).cross(ShipState.horizontal(hip.sub(ship.com), up)));
     }
@@ -406,7 +406,9 @@ public final class Locomotion {
         target = Math.max(0, Math.min(1, target));
         if (!committed.isEmpty()) target = 0;   // a group is waiting for the weight shift: pause, shift, step, go on
         if (cornering) target = Math.min(target, LocomotionTuning.CLIMB_CORNER_PACE);   // give the body time to turn
-        if (anyStepping && all.size() > 2 && down.size() >= 3 && !ship.climbing) {
+        // Balance brake: a walker slows when its centre of mass leaves the feet. A climbing ship only has one to check
+        // when its feet are all on one surface; across a corner the feet span two planes and there's no polygon.
+        if (anyStepping && all.size() > 2 && down.size() >= 3 && (!ship.climbing || onOneSurface(all, up))) {
             double margin = LocomotionTuning.BALANCE_MARGIN * meanLength;
             target *= Math.max(0, Math.min(1, balanceDepth / margin));
         }
@@ -416,6 +418,20 @@ public final class Locomotion {
         target *= 1 - Math.max(0, Math.min(1, (lastStrain - LocomotionTuning.STRAIN_SLOW)
                 / (LocomotionTuning.STRAIN_STOP - LocomotionTuning.STRAIN_SLOW)));
         pace += (target - pace) * LocomotionTuning.PACE_SMOOTHING;
+        // A grip ship with its centre of mass at the edge of its feet is about to walk off something: stop now.
+        if (ClimbFrame.able(all) && anyStepping && down.size() >= 3
+                && balanceDepth < LocomotionTuning.LIP_BRAKE * LocomotionTuning.BALANCE_MARGIN * meanLength) {
+            pace = Math.min(pace, target);
+        }
+    }
+
+    /** True when every foot that carries the ship is on a surface facing (within ~45°) the ship's current up. */
+    private static boolean onOneSurface(List<Leg> all, Vector3d up) {
+        for (Leg leg : all) {
+            if (leg.planted == null || leg.stepping || leg.plantedNormal == null) continue;
+            if (leg.plantedNormal.dot(up) < 0.7) return false;
+        }
+        return true;
     }
 
     /** Current pace (0..1): how much of the commanded walk/turn the legs can keep up with. */

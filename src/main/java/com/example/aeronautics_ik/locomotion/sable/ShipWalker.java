@@ -84,6 +84,11 @@ public final class ShipWalker {
         return pos.equals(leader);
     }
 
+    /** The Brain Controllers that reported in on this ship's latest tick (game thread). */
+    public java.util.Set<BlockPos> anchorPositions() {
+        return java.util.Set.copyOf(anchors.keySet());
+    }
+
     public Locomotion locomotion() {
         return locomotion;
     }

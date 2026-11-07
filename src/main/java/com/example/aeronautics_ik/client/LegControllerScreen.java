@@ -109,7 +109,7 @@ public abstract class LegControllerScreen extends Screen {
     protected void init() {
         rows.clear();
         addRows(rows);
-        h = ROWS_TOP + rows.size() * ROW_H + LOAD_H + 64;
+        h = ROWS_TOP + rows.size() * ROW_H + LOAD_H + 88;
         gx = (width - W) / 2;
         gy = (height - h) / 2;
         int controlX = gx + W - 184, controlW = 170;
@@ -124,8 +124,12 @@ public abstract class LegControllerScreen extends Screen {
             }
         }
         int btnY = gy + h - 26;
+        addRenderableWidget(Button.builder(Component.translatable("gui.aeronautics_ik.apply_all"), b -> {
+            PacketDistributor.sendToServer(new LegConfigUpdatePacket(pos, config, true));
+            onClose();
+        }).bounds(gx + 8, btnY - 24, W - 16, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.aeronautics_ik.save"), b -> {
-            PacketDistributor.sendToServer(new LegConfigUpdatePacket(pos, config));
+            PacketDistributor.sendToServer(new LegConfigUpdatePacket(pos, config, false));
             onClose();
         }).bounds(gx + 8, btnY, 140, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())

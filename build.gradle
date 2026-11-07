@@ -132,6 +132,42 @@ neoForge {
             systemProperty 'aeronautics_ik.bench', 'climbbig'
             logLevel = org.slf4j.event.Level.INFO
         }
+        climbledge {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'climbledge'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        climbledge3 {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'climbledge3'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        climbterrace {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'climbterrace'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        climbledgeheavy {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'climbledgeheavy'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        clawedge {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'clawedge'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+        ridgeheavy {
+            client()
+            gameDirectory = project.file('run-bench')
+            systemProperty 'aeronautics_ik.bench', 'ridgeheavy'
+            logLevel = org.slf4j.event.Level.INFO
+        }
         wallheavy {
             client()
             gameDirectory = project.file('run-bench')

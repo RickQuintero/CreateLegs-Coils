@@ -122,11 +122,17 @@ public final class RenderBenchmark {
             planLongRange();
             return;
         }
-        if (SUITE.equals("climbwall") || SUITE.equals("climbceil") || SUITE.equals("climbbig")) {
-            boolean big = SUITE.equals("climbbig"), roof = SUITE.equals("climbceil");
-            String cam = big ? "-90 -10 35 -90 12" : roof ? "-48 -36 14 -90 8" : "-14 -36 8 -66 0";
-            STEPS.add(new Step(SUITE + ": walking (1)", 2, l -> ClimbBench.buildWalker(l, big ? 7 : 3, big ? 24 : 8, big, roof), cam, "noon"));
-            for (int i = 2; i <= (big ? 14 : 10); i++) STEPS.add(new Step(SUITE + ": walking (" + i + ")", 2, l -> {}, cam, "noon"));
+        if (SUITE.equals("climbwall") || SUITE.equals("climbceil") || SUITE.equals("climbbig") || SUITE.equals("climbledge") || SUITE.equals("climbledge3") || SUITE.equals("climbterrace") || SUITE.equals("climbledgeheavy") || SUITE.equals("clawedge") || SUITE.equals("ridgeheavy")) {
+            boolean big = SUITE.equals("climbbig"), roof = SUITE.equals("climbceil"), ledge = SUITE.equals("climbledge") || SUITE.equals("climbledge3") || SUITE.equals("climbterrace");
+            String cam = ledge ? "-30 -30 12 -90 10" : big ? "-90 -10 35 -90 12" : roof ? "-48 -36 14 -90 8" : "-14 -36 8 -66 0";
+            STEPS.add(new Step(SUITE + ": walking (1)", 2, l -> {
+                if (SUITE.equals("climbledgeheavy")) ClimbBench.buildLedge(l, 7, 24, true, 10, 0);
+                else if (SUITE.equals("clawedge")) ClimbBench.buildLedge(l, 3, 8, false, 3, 0, FootType.CLAW);
+                else if (SUITE.equals("ridgeheavy")) ClimbBench.buildRidge(l, 7, 24, true, FootType.CLAW);
+                else if (ledge) ClimbBench.buildLedge(l, 3, 8, false, SUITE.equals("climbledge3") ? 3 : 10, SUITE.equals("climbterrace") ? 3 : 0);
+                else ClimbBench.buildWalker(l, big ? 7 : 3, big ? 24 : 8, big, roof);
+            }, cam, "noon"));
+            for (int i = 2; i <= (big || SUITE.equals("climbledgeheavy") || SUITE.equals("ridgeheavy") ? 14 : 10); i++) STEPS.add(new Step(SUITE + ": walking (" + i + ")", 2, l -> {}, cam, "noon"));
             return;
         }
         if (SUITE.equals("wallhold") || SUITE.equals("ceilhold") || SUITE.equals("wallheavy")) {
@@ -373,7 +379,7 @@ public final class RenderBenchmark {
     /** Every leg whose readout says it needs more than its power gets about 1.2x what it needs (like the screen says). */
     private static boolean climbSuite() {
         return SUITE.equals("wallhold") || SUITE.equals("ceilhold") || SUITE.equals("wallheavy")
-                || SUITE.equals("climbwall") || SUITE.equals("climbceil") || SUITE.equals("climbbig");
+                || SUITE.equals("climbwall") || SUITE.equals("climbceil") || SUITE.equals("climbbig") || SUITE.equals("climbledge") || SUITE.equals("climbledge3") || SUITE.equals("climbterrace") || SUITE.equals("climbledgeheavy") || SUITE.equals("clawedge") || SUITE.equals("ridgeheavy");
     }
 
     private static void applySuggestedPower(ServerLevel l) {
