@@ -173,6 +173,8 @@ public final class LocomotionTuning {
     public static final double FRICTION = 0.9;
     /** Levelling: how firmly the feet hold the body level (natural frequency of the tilt, damping ratio). */
     public static final double LEVEL_HZ = 1.2;
+    /** Levelling with a Locomotion Core in command: firmer, so a walking ship holds level on uneven ground. */
+    public static final double CORE_LEVEL_HZ = 2.0;
     public static final double LEVEL_DAMPING = 1.0;
     /**
      * Share of the levelling the feet can't provide (e.g. tipping about the line between two feet in a trot) that is

@@ -52,11 +52,11 @@ public class GaitClockBlockEntity extends BlockEntity implements BlockEntitySubL
         double walk = (ahead - back) / 15.0;
         double turn = (left - right) / 15.0;
         boolean driving = walk != 0 || turn != 0;
-        if (driving) {
-            Vector3d dir = new Vector3d(forward.getStepX(), 0, forward.getStepZ());
-            if (walk < 0) dir.negate();
-            ShipWalker.of(ship).drive(new Drive(dir, Math.abs(walk), turn), level.getGameTime());
-        }
+        // The Core is always in command. Not walking still means a zero-speed drive, which keeps the walking damping
+        // on (an inertial brake: the ship stops in about half the distance it slides without it).
+        Vector3d dir = new Vector3d(forward.getStepX(), 0, forward.getStepZ());
+        if (walk < 0) dir.negate();
+        ShipWalker.of(ship).drive(new Drive(dir, Math.abs(walk), turn), level.getGameTime());
         if (state.getValue(GaitClockBlock.ACTIVE) != driving) {
             level.setBlock(worldPosition, state.setValue(GaitClockBlock.ACTIVE, driving), Block.UPDATE_CLIENTS);
         }

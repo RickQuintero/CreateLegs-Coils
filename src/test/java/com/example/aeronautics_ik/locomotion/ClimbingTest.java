@@ -209,8 +209,9 @@ class ClimbingTest {
         Boxes flat = new Boxes().box(-BIG, -10, -BIG, BIG, 0, BIG);
         Run grip = start(new Vector3d(0, 4.4, 0), legs(true, 6));
         Run plain = start(new Vector3d(0, 4.4, 0), legs(false, 6));
-        walk(grip, flat, EAST, 20);
-        walk(plain, flat, EAST, 20);
+        // Without a Locomotion Core: the Core's firmer levelling is for non-Grip walkers, so it would tell them apart.
+        walk(grip, flat, Drive.NONE, 20);
+        walk(plain, flat, Drive.NONE, 20);
         assertTrue(grip.ship.pos.distance(plain.ship.pos) < 1e-6, grip.ship.pos + " vs " + plain.ship.pos);
     }
 

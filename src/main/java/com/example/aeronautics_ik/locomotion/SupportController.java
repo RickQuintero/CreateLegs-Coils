@@ -161,7 +161,10 @@ public final class SupportController {
         // even while slightly tilted; damping it would fight the turn and, through the ship's own spin, wind the
         // tilt up instead of settling it.
         Vector3d tiltRate = ShipState.horizontal(ship.angularVelocity, up);
-        double wl = 2 * Math.PI * LocomotionTuning.LEVEL_HZ;
+        // With a Locomotion Core in command, a non-Grip walker is levelled more firmly. Grip ships and ships without a
+        // Core keep the levelling they always had.
+        boolean coreLevel = drive.active() && !ClimbFrame.able(legs);
+        double wl = 2 * Math.PI * (coreLevel ? LocomotionTuning.CORE_LEVEL_HZ : LocomotionTuning.LEVEL_HZ);
         // Spring toward level, ignoring the last fraction of a degree (no constant correcting of tiny errors), and
         // letting go between the safe and give-up tilts: a ship that far over is falling, and pushing harder on
         // its legs would only fling it.
